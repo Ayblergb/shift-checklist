@@ -11,6 +11,10 @@ export function useData(ctx) {
 }
 
 let current = null;
+/** A toast never covers an action sheet or dialog: close it when one opens. */
+export function closeToast() {
+  if (current) { try { current.close(); } catch (e) { /* */ } }
+}
 /** Every Save shows a toast (rule G.4). Optional Undo button. */
 export function toast(text, opts = {}) {
   const f7 = app();

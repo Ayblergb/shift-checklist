@@ -4,6 +4,7 @@ import routes from './routes.js';
 import { cleanUp } from './model.js';
 import { startSecurity } from './security.js';
 import { todayKey } from './screens/today.js';
+import { closeToast } from './ui.js';
 
 const Framework7 = window.Framework7;
 
@@ -25,6 +26,7 @@ async function boot() {
     statusbar: { enabled: false },
   });
   window.f7app = app;
+  app.on('actionsOpen dialogOpen', () => closeToast());
 
   // Re-route the Today's Shift tab every time it's shown, so it reflects today.
   app.on('tabShow', (tabEl) => {
