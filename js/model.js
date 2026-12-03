@@ -105,6 +105,22 @@ export function todoBadge(client) {
 }
 
 /** The first Save or swipe creates the shift (lifecycle "In progress"). */
+/** Tasks grouped by category, in list order. Removed tasks keep their old category. */
+export function groupTasks(clientId, shift) {
+  const tasks = shiftTasks(clientId, shift);
+  const cats = activeCategories(clientId).slice();
+  const seen = new Set(cats.map((c) => c.id));
+  tasks.forEach((t) => {
+    if (!seen.has(t.categoryId)) {
+      const c = getCategory(t.categoryId);
+      cats.push(c || { id: t.categoryId, name: 'Other', order: 9999 });
+      seen.add(t.categoryId);
+    }
+  });
+  return cats.map((c) => ({ cat: c, tasks: tasks.filter((t) => t.categoryId === c.id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) }))
+    .filter((g) => g.tasks.length > 0);
+}
+
 export async function ensureShift(client) {
   const st = shiftState(client.id);
   if (st.shift && !st.locked) return st.shift;

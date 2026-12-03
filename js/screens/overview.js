@@ -1,7 +1,7 @@
 // Screen 02 · Client overview (spec rules R02.1–R02.9, Shift lifecycle in section 03)
 import { put } from '../db.js';
 import {
-  getClient, getCategory, activeCategories, shiftState, shiftTasks, entryMap, counts, todaysTimes, discardShift,
+  getClient, shiftState, entryMap, counts, todaysTimes, discardShift, groupTasks,
 } from '../model.js';
 import { useData, toast, confirmAction, icon } from '../ui.js';
 import { clientName, fmtDateShort, fmtTime, fmtClock, shiftRange, today, plural } from '../util.js';
@@ -20,22 +20,6 @@ export function entrySummary(e) {
   }
   if (e.reason) return `Reason: ${e.reason}`;
   return 'Note added';
-}
-
-/** Tasks grouped by category, in list order. Removed tasks keep their old category. */
-export function groupTasks(clientId, shift) {
-  const tasks = shiftTasks(clientId, shift);
-  const cats = activeCategories(clientId).slice();
-  const seen = new Set(cats.map((c) => c.id));
-  tasks.forEach((t) => {
-    if (!seen.has(t.categoryId)) {
-      const c = getCategory(t.categoryId);
-      cats.push(c || { id: t.categoryId, name: 'Other', order: 9999 });
-      seen.add(t.categoryId);
-    }
-  });
-  return cats.map((c) => ({ cat: c, tasks: tasks.filter((t) => t.categoryId === c.id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) }))
-    .filter((g) => g.tasks.length > 0);
 }
 
 export default (props, ctx) => {

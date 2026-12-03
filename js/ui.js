@@ -107,11 +107,16 @@ export async function copyText(text, selectEl) {
     toast('Copied');
     return true;
   } catch (e) {
-    if (selectEl) {
-      selectEl.removeAttribute('readonly');
+    if (selectEl && (selectEl.tagName === 'TEXTAREA' || selectEl.tagName === 'INPUT')) {
       selectEl.focus();
       selectEl.select();
       try { selectEl.setSelectionRange(0, text.length); } catch (err) { /* */ }
+    } else if (selectEl) {
+      const r = document.createRange();
+      r.selectNodeContents(selectEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
     }
     toast('Text selected. Tap Copy.');
     return false;

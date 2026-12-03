@@ -214,3 +214,5 @@ body { -webkit-tap-highlight-color: transparent; }
 @media (max-height: 640px) { .keypad { grid-template-columns: repeat(3, 66px); gap: 10px 18px; } .keypad button { width: 66px; height: 66px; font-size: 28px; } .lock .app-mark { width: 56px; height: 56px; } }
 
 .boot-error { position: fixed; left: 16px; right: 16px; top: 40%; padding: 16px; background: #fff3f2; color: #a00; border-radius: 12px; z-index: 99999; font: 15px -apple-system, sans-serif; }
+.list .item-media .svg-ic { width: 26px; height: 26px; color: var(--f7-theme-color); }
+.list .item-media .status-dot .svg-ic { width: 16px; height: 16px; color: #fff; }
