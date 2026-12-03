@@ -1,11 +1,12 @@
 // Screen 12 · Settings (spec rules R12.1–R12.5, section 07)
 import { S, setSetting, isPersisted, requestPersist } from '../db.js';
 import { archivedClients, cleanUp } from '../model.js';
-import { useData, toast } from '../ui.js';
+import { useData, toast, confirmAction } from '../ui.js';
+import { exportRecordsFlow } from '../export.js';
 import { fmtDateShort, dateKey } from '../util.js';
 import { exportBackup, importBackupFlow, daysSinceBackup } from '../backup.js';
 
-const KEEP = [[30, '30 days'], [90, '90 days'], [365, '365 days']];
+const KEEP = [[0, 'Forever'], [30, '30 days'], [90, '90 days'], [365, '365 days']];
 
 export default (props, ctx) => {
   const { $h, $update, $onMounted, $el, $f7 } = ctx;
@@ -19,8 +20,12 @@ export default (props, ctx) => {
   const toggle = (k) => async () => { await setSetting(k, !S.settings[k]); toast('Setting saved'); };
   const setKeep = async (e) => {
     const days = Number(e.target.value);
+    if (days > 0) {
+      const ok = await confirmAction({ label: `Delete history older than ${days} days, now and from now on? This can't be undone.`, button: `Keep ${days} Days` });
+      if (!ok) { $update(); return; }
+    }
     await setSetting('keepDays', days);
-    const n = await cleanUp(days);
+    const n = days > 0 ? await cleanUp(days) : 0;
     toast(n ? `Setting saved. ${n} older ${n === 1 ? 'day' : 'days'} deleted.` : 'Setting saved');
   };
 
@@ -71,13 +76,20 @@ export default (props, ctx) => {
       </ul>
     </div>
 
-    <div class="block-title">Clean-up</div>
+    <div class="block-title">History</div>
     <div class="list list-strong inset list-dividers">
       <ul>
         <li class="item-content inline-pick">
-          <div class="item-inner"><div class="item-title">Keep history for</div><div class="item-after val">${(KEEP.find(([v]) => v === Number(s.keepDays)) || KEEP[1])[1]} ›</div></div>
+          <div class="item-inner"><div class="item-title">Keep history for</div><div class="item-after val">${(KEEP.find(([v]) => v === Number(s.keepDays)) || KEEP[0])[1]} ›</div></div>
           ${sel(s.keepDays, KEEP, setKeep, 'Keep history for')}
         </li>
+      </ul>
+    </div>
+
+    <div class="block-title">Export</div>
+    <div class="list list-strong inset list-dividers">
+      <ul>
+        <li><a class="item-link item-content" @click=${exportRecordsFlow}><div class="item-inner"><div class="item-title tint">Export Records</div><div class="item-after">PDF or spreadsheet</div></div></a></li>
       </ul>
     </div>
 

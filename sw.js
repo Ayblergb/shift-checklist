@@ -1,6 +1,6 @@
 // Offline support: every file the app needs is cached on first visit,
 // so it opens with no internet connection (acceptance item 1).
-const VERSION = 'sc-v5';
+const VERSION = 'sc-v6';
 const FILES = [
   './',
   'index.html',
@@ -8,7 +8,8 @@ const FILES = [
   'css/app.css',
   'vendor/framework7-bundle.min.css',
   'vendor/framework7-bundle.min.js',
-  'js/app.js', 'js/db.js', 'js/model.js', 'js/notegen.js', 'js/notes.js', 'js/routes.js', 'js/security.js', 'js/backup.js', 'js/ui.js', 'js/util.js',
+  'vendor/jspdf.umd.min.js',
+  'js/app.js', 'js/db.js', 'js/model.js', 'js/notegen.js', 'js/notes.js', 'js/routes.js', 'js/security.js', 'js/backup.js', 'js/ui.js', 'js/util.js', 'js/export.js',
   'js/screens/archived.js', 'js/screens/case-note.js', 'js/screens/client-form.js', 'js/screens/clients.js', 'js/screens/edit-tasks.js',
   'js/screens/history.js', 'js/screens/setup.js', 'js/screens/reasons.js', 'js/screens/overview.js', 'js/screens/settings.js', 'js/screens/task-form.js',
   'js/screens/task-sheet.js',
