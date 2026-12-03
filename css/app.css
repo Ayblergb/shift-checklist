@@ -183,9 +183,11 @@ body { -webkit-tap-highlight-color: transparent; }
 .list .item-title.tint { color: var(--f7-theme-color); }
 .reason-input input { width: 100%; }
 
-/* Toast */
-.toast.app-toast { --f7-toast-bg-color: rgba(30, 30, 30, 0.94); }
-.toast .toast-content { min-height: 48px; }
+/* Toast: a rounded pill that sits above the tab bar */
+.toast.app-toast { --f7-toast-bg-color: rgba(28, 28, 30, 0.94); --f7-toast-text-color: #fff; left: 16px; right: 16px; width: auto; max-width: 420px; margin: 0 auto; border-radius: 14px; overflow: hidden; }
+.toast.app-toast.toast-bottom { bottom: calc(var(--f7-toolbar-height, 50px) + env(safe-area-inset-bottom) + 18px); }
+.toast.app-toast .toast-content { min-height: 48px; padding: 10px 16px; border-radius: 14px; }
+.toast.app-toast .toast-button { font-weight: 600; }
 
 /* Lock and welcome screens */
 .lock { position: fixed; inset: 0; z-index: 20000; background: var(--sc-bg); color: var(--sc-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px); text-align: center; overflow: auto; }
