@@ -1,83 +1,88 @@
-// Screen 11 · Note history (spec rules R11.1–R11.4, R09.3)
-import { S, remove } from '../db.js';
-import { getClient, getShift } from '../model.js';
+// History: every day that was filled in, newest first, by month.
+// The History tab shows all clients; a client's "Past days" shows just theirs.
+// Tapping a day opens that day's checklist, which can still be changed.
+import { remove } from '../db.js';
+import { getClient, savedDays, counts, isComplete, entriesFor, noteForShift } from '../model.js';
 import { useData, toast, confirmAction, icon } from '../ui.js';
-import { clientName, fmtDateShort, fmtMonth, shiftRange } from '../util.js';
-
-/** Body of a note without the header lines, for the two-line preview. */
-export const notePreview = (text) => (text || '').split('\n').filter((l, i) => i > 1 && l.trim() && !l.startsWith('Support worker:')).join(' ');
-
-export function savedNotes(clientId) {
-  return S.notes
-    .filter((n) => n.clientId === clientId && n.savedText)
-    .map((n) => ({ n, shift: getShift(n.shiftId) }))
-    .sort((a, b) => {
-      const da = a.shift ? a.shift.date : '';
-      const db = b.shift ? b.shift.date : '';
-      return db.localeCompare(da) || String(b.n.savedAt).localeCompare(String(a.n.savedAt));
-    });
-}
+import { clientName, fmtDateShort, fmtMonth, shiftRange, today } from '../util.js';
 
 export default (props, ctx) => {
-  const { $h, $f7route } = ctx;
+  const { $h, $f7route, $f7router } = ctx;
   useData(ctx);
-  const clientId = $f7route.params.id;
+  const clientId = ($f7route.params && $f7route.params.id) || null;
+  const isTab = !clientId;
 
-  const del = async (n) => {
-    const ok = await confirmAction({ label: 'Delete this saved note? It will be gone from this phone.', button: 'Delete Note' });
+  const open = (s) => $f7router.navigate(`/client/${s.clientId}/${s.date === today() ? '' : `?date=${s.date}`}`);
+
+  const del = async (s) => {
+    const c = getClient(s.clientId);
+    const ok = await confirmAction({ label: `Delete ${clientName(c)}'s checklist for ${fmtDateShort(s.date)}?`, button: 'Delete Day' });
     if (!ok) return;
-    await remove('notes', n.id);
-    toast('Note deleted');
+    await remove('entries', entriesFor(s.id).map((e) => e.id));
+    const n = noteForShift(s.id);
+    if (n) await remove('notes', n.id);
+    await remove('shifts', s.id);
+    toast('Day deleted');
   };
 
   return () => {
-    const client = getClient(clientId);
-    const items = savedNotes(clientId);
+    const days = savedDays(clientId);
     const groups = [];
-    items.forEach((it) => {
-      const month = it.shift ? fmtMonth(it.shift.date) : 'Earlier';
+    days.forEach((s) => {
+      const month = fmtMonth(s.date);
       let g = groups.find((x) => x.month === month);
       if (!g) { g = { month, items: [] }; groups.push(g); }
-      g.items.push(it);
+      g.items.push(s);
     });
-    const keep = S.settings.keepDays || 90;
+    const client = clientId && getClient(clientId);
+    const title = isTab ? 'History' : 'Past Days';
+
     return $h`
 <div class="page" data-name="history">
   <div class="navbar navbar-large">
     <div class="navbar-bg"></div>
     <div class="navbar-inner">
-      <div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>
-      <div class="title">Case Notes</div>
-      <div class="title-large"><div class="title-large-text">Case Notes</div></div>
+      ${isTab ? '' : $h`<div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>`}
+      <div class="title">${title}</div>
+      <div class="title-large"><div class="title-large-text">${title}</div></div>
     </div>
   </div>
   <div class="page-content">
-    <div class="nav-sub">${client ? clientName(client) : ''} · newest first</div>
-    ${items.length === 0 ? $h`
+    ${client ? $h`<div class="nav-sub">${clientName(client)}</div>` : ''}
+    ${days.length === 0 ? $h`
       <div class="empty">
-        <div class="big">${icon($h, 'note')}</div>
-        <h3>No case notes yet</h3>
+        <div class="big">${icon($h, 'calendar')}</div>
+        <h3>Nothing yet</h3>
       </div>
     ` : groups.map((g) => $h`
       <div key=${g.month}>
         <div class="block-title">${g.month}</div>
-        <div class="list list-strong inset list-dividers media-list">
+        <div class="list list-strong inset list-dividers media-list day-list">
           <ul>
-            ${g.items.map(({ n, shift }) => $h`
-              <li class="swipeout" key=${n.id}>
+            ${g.items.map((s) => {
+              const c = counts(s.clientId, s);
+              const done = isComplete(s);
+              const who = getClient(s.clientId);
+              const head = s.date === today() ? `Today, ${fmtDateShort(s.date)}` : fmtDateShort(s.date);
+              return $h`
+              <li class="swipeout" key=${s.id}>
                 <div class="swipeout-content">
-                  <a class="item-link item-content" href=${`/saved/${n.id}/`}>
+                  <a class="item-link item-content" @click=${() => open(s)}>
                     <div class="item-inner">
-                      <div class="item-title-row"><div class="item-title">${shift ? fmtDateShort(shift.date) : 'Shift'}</div></div>
-                      <div class="item-subtitle">${shift ? shiftRange(shift.start, shift.end) : ''}${shift && shift.status === 'in_progress' ? ' · reopened' : ''}</div>
-                      <div class="item-text">${notePreview(n.savedText)}</div>
+                      <div class="item-title-row">
+                        <div class="item-title">${isTab ? clientName(who) : head}</div>
+                        <div class="item-after">${done ? $h`<span class="badge b-done">✓ Complete</span>` : ''}</div>
+                      </div>
+                      <div class="item-subtitle">${[isTab ? head : '', shiftRange(s.start, s.end)].filter(Boolean).join(' · ')}</div>
+                      <div class="item-text">${c.done} done · ${c.notDone} not done${c.todo ? ` · ${c.todo} not recorded` : ''}</div>
                     </div>
                   </a>
                 </div>
                 <div class="swipeout-actions-right">
-                  <a class="swipeout-delete-off sw-not swipeout-close" @click=${() => del(n)}>Delete</a>
+                  <a class="sw-not swipeout-close" @click=${() => del(s)}>Delete</a>
                 </div>
-              </li>`)}
+              </li>`;
+            })}
           </ul>
         </div>
       </div>`)}

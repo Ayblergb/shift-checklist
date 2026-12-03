@@ -1,6 +1,6 @@
 // Offline support: every file the app needs is cached on first visit,
 // so it opens with no internet connection (acceptance item 1).
-const VERSION = 'sc-v4';
+const VERSION = 'sc-v5';
 const FILES = [
   './',
   'index.html',
@@ -10,8 +10,8 @@ const FILES = [
   'vendor/framework7-bundle.min.js',
   'js/app.js', 'js/db.js', 'js/model.js', 'js/notegen.js', 'js/notes.js', 'js/routes.js', 'js/security.js', 'js/backup.js', 'js/ui.js', 'js/util.js',
   'js/screens/archived.js', 'js/screens/case-note.js', 'js/screens/client-form.js', 'js/screens/clients.js', 'js/screens/edit-tasks.js',
-  'js/screens/history.js', 'js/screens/overview.js', 'js/screens/saved-note.js', 'js/screens/settings.js', 'js/screens/task-form.js',
-  'js/screens/task-sheet.js', 'js/screens/today.js',
+  'js/screens/history.js', 'js/screens/setup.js', 'js/screens/reasons.js', 'js/screens/overview.js', 'js/screens/settings.js', 'js/screens/task-form.js',
+  'js/screens/task-sheet.js',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

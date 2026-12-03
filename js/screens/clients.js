@@ -1,15 +1,14 @@
 // Screen 01 · Clients (spec rules R01.1–R01.5, R09.1)
 import { S, put } from '../db.js';
-import { activeClients, shiftState, hasUsualShiftToday, todaysTimes, todoBadge } from '../model.js';
+import { activeClients, shiftState, hasUsualShiftToday, todaysTimes, todoBadge, isComplete } from '../model.js';
 import { useData, toast, icon } from '../ui.js';
-import { clientName, initials, shiftRange, fmtClock, fmtDateShort, dateKey } from '../util.js';
+import { clientName, initials, shiftRange, fmtDateShort, dateKey } from '../util.js';
 import { backupBanner } from '../backup.js';
 
 export function clientSubtitle(c) {
-  const { shift, locked } = shiftState(c.id);
-  if (shift && locked) return `Shift finished at ${fmtClock(shift.finishedAt)}`;
-  if (shift) return `Shift today · ${shiftRange(shift.start, shift.end) || 'in progress'}`;
-  if (hasUsualShiftToday(c)) { const t = todaysTimes(c); return `Shift today${t.start ? ' · ' + shiftRange(t.start, t.end) : ''}`; }
+  const { shift } = shiftState(c.id);
+  if (shift) return `Today${shift.start ? ' · ' + shiftRange(shift.start, shift.end) : ''}${isComplete(shift) ? ' · ✓ Complete' : ''}`;
+  if (hasUsualShiftToday(c)) { const t = todaysTimes(c); return `Today${t.start ? ' · ' + shiftRange(t.start, t.end) : ''}`; }
   const days = Array.isArray(c.shiftDays) ? c.shiftDays : [];
   if (days.length) {
     for (let i = 1; i <= 7; i++) {
@@ -21,8 +20,7 @@ export function clientSubtitle(c) {
 }
 
 export function hasShiftToday(c) {
-  const { shift, locked } = shiftState(c.id);
-  return (shift && !locked) || hasUsualShiftToday(c);
+  return !!shiftState(c.id).shift || hasUsualShiftToday(c);
 }
 
 export default (props, ctx) => {

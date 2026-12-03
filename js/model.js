@@ -1,6 +1,6 @@
 // Read helpers and shift rules (spec sections 02 and 03).
 import { S, put, putMany, remove, newEntryBase } from './db.js';
-import { uid, today, nowHM, timeZone, daysBetween } from './util.js';
+import { uid, today, nowHM, timeZone } from './util.js';
 
 export const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 
@@ -30,41 +30,33 @@ export function hasUsualShiftToday(client) {
   return Array.isArray(client.shiftDays) && client.shiftDays.includes(new Date().getDay());
 }
 
-/** Shift start/end to use today: a time change made today, else the usual times. */
-export function todaysTimes(client) {
-  if (client.timesOverride && client.timesOverride.date === today()) return { start: client.timesOverride.start, end: client.timesOverride.end };
+/** Shift start/end for a day: a time change made that day, else the usual times. */
+export function todaysTimes(client, date = today()) {
+  if (client.timesOverride && client.timesOverride.date === date) return { start: client.timesOverride.start, end: client.timesOverride.end };
   return { start: client.shiftStart || '', end: client.shiftEnd || '' };
 }
 
-const SIX_HOURS = 6 * 3600 * 1000;
-function lastActivity(shift) {
-  let t = new Date(shift.startedAt).getTime();
-  entriesFor(shift.id).forEach((e) => { const x = new Date(e.savedAt).getTime(); if (x > t) t = x; });
-  return t;
+/** A client's checklist for one date (one per client per day). */
+export function dayFor(clientId, date = today()) {
+  return S.shifts
+    .filter((s) => s.clientId === clientId && s.date === date)
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))[0] || null;
 }
 
-/**
- * The shift the overview shows for a client.
- * - An in-progress shift from today, or one from yesterday still being used
- *   (a shift that runs past midnight belongs to the day it started).
- * - Otherwise the latest finished shift from today, shown locked.
- * Returns { shift, locked, stale } where stale is an earlier unfinished shift.
- */
-export function shiftState(clientId) {
-  const mine = S.shifts.filter((s) => s.clientId === clientId);
-  const t = today();
-  let current = null;
-  let stale = null;
-  mine.filter((s) => s.status === 'in_progress').sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)).forEach((s) => {
-    if (s.date === t) { if (!current) current = s; return; }
-    const pastMidnight = daysBetween(s.date, t) === 1 && Date.now() - lastActivity(s) < SIX_HOURS;
-    if (pastMidnight && !current) current = s;
-    else if (!stale) stale = s;
-  });
-  if (current) return { shift: current, locked: false, stale };
-  const finishedToday = mine.filter((s) => s.status === 'finished' && s.date === t).sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : -1))[0];
-  if (finishedToday) return { shift: finishedToday, locked: true, stale };
-  return { shift: null, locked: false, stale };
+/** Marked complete? Complete days stay editable. */
+export const isComplete = (shift) => !!shift && shift.status === 'finished';
+
+/** The checklist the overview shows. Nothing is ever locked. */
+export function shiftState(clientId, date = today()) {
+  return { shift: dayFor(clientId, date), locked: false, stale: null };
+}
+
+/** Every saved day (newest first), for one client or all clients. */
+export function savedDays(clientId) {
+  return S.shifts
+    .filter((s) => (!clientId || s.clientId === clientId) && getClient(s.clientId))
+    .filter((s) => isComplete(s) || entriesFor(s.id).length > 0)
+    .sort((a, b) => b.date.localeCompare(a.date) || String(b.startedAt).localeCompare(String(a.startedAt)));
 }
 
 /** Tasks to show for a shift: active tasks, plus removed tasks that were recorded in it. */
@@ -100,7 +92,7 @@ export function counts(clientId, shift) {
 export function todoBadge(client) {
   const { shift } = shiftState(client.id);
   if (!shift && !hasUsualShiftToday(client)) return 0;
-  if (shift && shift.status === 'finished') return 0;
+  if (isComplete(shift)) return 0;
   return counts(client.id, shift).todo;
 }
 
@@ -121,14 +113,15 @@ export function groupTasks(clientId, shift) {
     .filter((g) => g.tasks.length > 0);
 }
 
-export async function ensureShift(client) {
-  const st = shiftState(client.id);
-  if (st.shift && !st.locked) return st.shift;
-  const times = todaysTimes(client);
+/** A fresh copy of the client's task template for this date, made on the first record. */
+export async function ensureShift(client, date = today()) {
+  const existing = dayFor(client.id, date);
+  if (existing) return existing;
+  const times = todaysTimes(client, date);
   const shift = {
     id: uid(),
     clientId: client.id,
-    date: today(),
+    date,
     start: times.start,
     end: times.end,
     status: 'in_progress',
@@ -174,7 +167,7 @@ export async function clearEntry(shift, taskId) {
   if (e) await remove('entries', e.id);
 }
 
-/** Discard an unfinished shift: its entries, draft and the shift itself. */
+/** Delete a day: its records, note and the day itself. */
 export async function discardShift(shift) {
   await remove('entries', entriesFor(shift.id).map((e) => e.id));
   const n = noteForShift(shift.id);
@@ -197,19 +190,18 @@ export function sortedReasons(client) {
   return list.map((x) => x.r);
 }
 
-/** Automatic clean-up: saved notes and finished shifts older than the setting. Setup is kept. */
+/** Automatic clean-up: days (and their notes) older than the setting. Clients and templates are kept. */
 export async function cleanUp(keepDays) {
   const cutoff = Date.now() - keepDays * 86400000;
-  const oldShifts = S.shifts.filter((s) => s.status === 'finished' && new Date(s.finishedAt || s.startedAt).getTime() < cutoff);
-  const ids = new Set(oldShifts.map((s) => s.id));
-  const oldNotes = S.notes.filter((n) => ids.has(n.shiftId) || (n.savedAt && new Date(n.updatedAt || n.savedAt).getTime() < cutoff));
-  oldNotes.forEach((n) => ids.add(n.shiftId));
-  const oldEntries = S.entries.filter((e) => ids.has(e.shiftId) && (getShift(e.shiftId) || {}).status !== 'in_progress');
+  const t = today();
+  const old = S.shifts.filter((s) => s.date !== t && new Date(s.date + 'T23:59:59').getTime() < cutoff);
+  const ids = new Set(old.map((s) => s.id));
+  const oldNotes = S.notes.filter((n) => ids.has(n.shiftId));
+  const oldEntries = S.entries.filter((e) => ids.has(e.shiftId));
   if (oldNotes.length) await remove('notes', oldNotes.map((n) => n.id));
   if (oldEntries.length) await remove('entries', oldEntries.map((e) => e.id));
-  const delShifts = [...ids].filter((id) => { const s = getShift(id); return s && s.status === 'finished'; });
-  if (delShifts.length) await remove('shifts', delShifts);
-  return oldNotes.length;
+  if (ids.size) await remove('shifts', [...ids]);
+  return old.length;
 }
 
 export { putMany };

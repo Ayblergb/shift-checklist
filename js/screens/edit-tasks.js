@@ -2,7 +2,7 @@
 import { S, put, putMany } from '../db.js';
 import { getClient, activeCategories, tasksInCategory } from '../model.js';
 import { useData, toast, confirmAction, promptText } from '../ui.js';
-import { uid, clientName } from '../util.js';
+import { uid } from '../util.js';
 
 export default (props, ctx) => {
   const { $h, $f7route, $f7router, $el } = ctx;
@@ -49,7 +49,6 @@ export default (props, ctx) => {
 
   const editTask = (task) => $f7router.navigate(`/client/${clientId}/task-form/?taskId=${task.id}`);
   const addTask = (cat) => $f7router.navigate(`/client/${clientId}/task-form/?cat=${cat.id}`);
-  const editClient = () => $f7router.navigate(`/add-client/?clientId=${clientId}`);
 
   // Dragging reorders tasks within and between categories (R06.1).
   const onSort = async () => {
@@ -109,18 +108,12 @@ export default (props, ctx) => {
   <div class="navbar navbar-large">
     <div class="navbar-bg"></div>
     <div class="navbar-inner">
-      <div class="title">Edit tasks</div>
+      <div class="title">Task Template</div>
       <div class="right"><a class="link" style="font-weight:600" @click=${done}>Done</a></div>
-      <div class="title-large"><div class="title-large-text">Edit tasks</div></div>
+      <div class="title-large"><div class="title-large-text">Task Template</div></div>
     </div>
   </div>
   <div class="page-content">
-    <div class="list list-strong inset list-dividers" style="margin-top:8px">
-      <ul><li><a class="item-link item-content" @click=${editClient}>
-        <div class="item-inner"><div class="item-title">Client details</div><div class="item-after">${clientName(client)}</div></div>
-      </a></li></ul>
-    </div>
-
     ${cats.length ? $h`
       <div class="list list-strong inset list-dividers sortable sortable-enabled edit-list">
         <ul @sortable:sort=${onSort}>${rows}</ul>

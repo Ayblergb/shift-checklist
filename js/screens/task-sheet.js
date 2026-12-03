@@ -2,15 +2,17 @@
 import { S, put } from '../db.js';
 import { getClient, shiftState, shiftTasks, entryMap, ensureShift, saveEntry, clearEntry, bumpReason, sortedReasons } from '../model.js';
 import { toast, confirmAction, confirmDiscard } from '../ui.js';
+import { today } from '../util.js';
 
 export default (props, ctx) => {
   const { $h, $f7route, $f7, $el, $update, $onMounted, $onUpdated } = ctx;
   const clientId = $f7route.params.id;
   const taskId = $f7route.params.taskId;
   const mode = $f7route.query && $f7route.query.mode;
+  const date = ($f7route.query && $f7route.query.date) || today();
 
   const client0 = getClient(clientId);
-  const st = shiftState(clientId);
+  const st = shiftState(clientId, date);
   const task = shiftTasks(clientId, st.shift).find((t) => t.id === taskId) || { id: taskId, name: 'Task', asks: { who: true, prompts: true, time: true } };
   const existing = entryMap(st.shift && st.shift.id)[taskId] || null;
 
@@ -49,7 +51,7 @@ export default (props, ctx) => {
   const save = async () => {
     if (!valid()) return;
     const client = getClient(clientId);
-    const shift = await ensureShift(client);
+    const shift = await ensureShift(client, date);
     await saveEntry(shift, task, {
       outcome: f.outcome,
       who: f.outcome === 'done' && asksWho ? f.who : null,
@@ -66,7 +68,7 @@ export default (props, ctx) => {
   const clearRecord = async () => {
     const ok = await confirmAction({ label: `Clear the record for “${task.name}”? It goes back to To do.`, button: 'Clear Record' });
     if (!ok) return;
-    const s = shiftState(clientId).shift;
+    const s = shiftState(clientId, date).shift;
     if (s) await clearEntry(s, taskId);
     close();
     toast('Record cleared');

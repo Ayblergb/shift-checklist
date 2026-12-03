@@ -1,9 +1,8 @@
 // Shift Checklist: app start-up.
-import { S, load, onChange, requestPersist, setSetting, isEmpty } from './db.js';
+import { S, load, requestPersist, setSetting, isEmpty } from './db.js';
 import routes from './routes.js';
 import { cleanUp } from './model.js';
 import { startSecurity } from './security.js';
-import { todayKey } from './screens/today.js';
 import { closeToast } from './ui.js';
 
 const Framework7 = window.Framework7;
@@ -27,23 +26,6 @@ async function boot() {
   });
   window.f7app = app;
   app.on('actionsOpen dialogOpen', () => closeToast());
-
-  // Re-route the Today's Shift tab every time it's shown, so it reflects today.
-  app.on('tabShow', (tabEl) => {
-    if (tabEl.id !== 'view-shift') return;
-    const view = app.views.get('#view-shift');
-    if (view && view.router.history.length <= 1) view.router.navigate('/today/', { reloadCurrent: true, ignoreCache: true, animate: false });
-  });
-
-  // Keep the Today's Shift root fresh when data changes (e.g. first shift of the day).
-  onChange(() => {
-    const view = app.views.get('#view-shift');
-    if (!view || !view.router.currentRoute) return;
-    if (view.router.history.length <= 1 && !document.querySelector('#view-shift .sheet-modal, .modal-in')) {
-      const want = todayKey();
-      if (view.__todayKey !== want) { view.__todayKey = want; view.router.navigate('/today/', { reloadCurrent: true, ignoreCache: true, animate: false }); }
-    }
-  });
 
   if (!isEmpty()) {
     await cleanUp(S.settings.keepDays || 90);

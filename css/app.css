@@ -241,3 +241,7 @@ body { -webkit-tap-highlight-color: transparent; }
 .list .item-input-inline .item-title.item-label { width: auto; flex: none; max-width: 45%; margin: 0 12px 0 0; padding: 0; font-size: 17px; color: var(--f7-list-item-title-text-color, inherit); font-weight: 400; line-height: 22px; align-self: center; }
 .list .item-input-inline .item-input-wrap { flex: 1; min-width: 0; margin: 0; align-self: center; }
 .list .item-input-inline .item-input-wrap input { text-align: right; height: 44px; line-height: 22px; padding: 0; }
+
+/* Mark Complete */
+.done-pill { margin-left: 8px; color: var(--sc-green); font-weight: 600; }
+.block.finish .button.color-green { color: var(--sc-green); }

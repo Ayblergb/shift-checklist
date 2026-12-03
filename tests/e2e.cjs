@@ -86,8 +86,15 @@ fs.mkdirSync(out, { recursive: true });
   await p.evaluate(() => document.querySelector('#view-clients .page-current .page-content').scrollTo(0, 0));
   await shot('02-overview-recorded');
 
-  // Edit mode, confirm delete, add task popup
+  // Client setup page, then the task template (edit mode), confirm delete, add task popup
   await p.click(`${V} .navbar .right .link`); await p.waitForTimeout(800);
+  await shot('06-setup');
+  check('Client setup has Details, Task Template and Preset Reasons', await p.isVisible(`${V} .item-title:text-is("Details")`) && await p.isVisible(`${V} .item-title:text-is("Task Template")`) && await p.isVisible(`${V} .item-title:text-is("Preset Reasons")`));
+  await p.click(`${V} .item-title:text-is("Preset Reasons")`); await p.waitForTimeout(800);
+  await shot('06-reasons');
+  check('Preset reasons page lists the client reasons', await p.isVisible(`${V} .reasons-list >> text=GP appointment ran over`));
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
+  await p.click(`${V} .item-title:text-is("Task Template")`); await p.waitForTimeout(800);
   await shot('06-edit');
   await p.click(`${V} [aria-label="Delete Wash dishes"]`); await p.waitForTimeout(600);
   await shot('07-confirm-delete');
@@ -99,24 +106,37 @@ fs.mkdirSync(out, { recursive: true });
   await p.click('.task-form .navbar .left .link'); await p.waitForTimeout(500);
   if (await p.isVisible('.actions-modal >> text=Discard Changes')) { await p.click('.actions-modal >> text=Discard Changes'); await p.waitForTimeout(500); }
   await p.click(`${V} .navbar .right .link`); await p.waitForTimeout(800);
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(800);
 
-  // Finish shift and case note
-  await p.click(`${V} >> text=Finish Shift`); await p.waitForTimeout(600);
-  await p.click('.dialog-button:has-text("Finish")'); await p.waitForTimeout(1100);
+  // Case note: always editable, follows the records
+  await p.click(`${V} .item-title:text-is("Case note")`); await p.waitForTimeout(1100);
   await shot('10-case-note');
   const note = await p.inputValue(`${V} textarea`);
   check('Case note matches the sample shift', note.includes('Morning routine: Declan brushed his teeth independently. Declan made his bed with partial assistance after 2 prompts. Showering was completed by the support worker after 3 prompts were given. Declan got dressed independently after 1 prompt.')
     && note.includes('Lunch preparation was not completed. Reason: unwell. Said he had a headache and wanted to rest.')
     && note.includes('Not recorded: Washing the dishes, Buying groceries, Paying at the checkout.')
     && note.endsWith('6 of 10 tasks completed: 3 independently, 2 with partial assistance, 1 by the support worker. 1 not completed.'));
-  await p.click(`${V} >> text=Save to History`); await p.waitForTimeout(1100);
-  await shot('11-history');
-  await p.click(`${V} .media-list .item-link >> nth=0`); await p.waitForTimeout(800);
-  await shot('11-saved-note');
-  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
+  check('No Finish Shift or Save to History anywhere', !(await p.isVisible('text=Finish Shift')) && !(await p.isVisible('text=Save to History')));
   await p.click(`${V} .navbar .back`); await p.waitForTimeout(800);
-  await shot('02-overview-finished');
-  check('Finished shift shows the banner and locks rows', await p.isVisible(`${V} .banner.ok`) && !(await p.$(`${V} li.swipeout`)));
+
+  // Mark Complete never locks
+  await p.click(`${V} >> text=Mark Complete`); await p.waitForTimeout(600);
+  if (await p.isVisible('.dialog-button:has-text("Mark Complete")')) { await p.click('.dialog-button:has-text("Mark Complete")'); await p.waitForTimeout(900); }
+  await p.evaluate(() => document.querySelector('#view-clients .page-current .page-content').scrollTo(0, 0));
+  await shot('02-overview-complete');
+  check('Complete day shows ✓ Complete and rows stay editable', await p.isVisible(`${V} .done-pill`) && !!(await p.$(`${V} li.swipeout`)) && !(await p.$(`${V} .banner.ok`)));
+  await p.click(`${V} .task-list .item-title:text-is("Brush teeth")`); await p.waitForTimeout(700);
+  check('A task on a complete day still opens to edit', await p.isVisible('.task-sheet .link.save'));
+  await p.click('.task-sheet .link:text-is("Cancel")'); await p.waitForTimeout(600);
+
+  // History tab lists the day; tapping it opens the checklist
+  await p.click('.tab-link[href="#view-history"]'); await p.waitForTimeout(900);
+  await shot('history-tab');
+  check('History tab lists Declan R. as complete', await p.isVisible('#view-history .page-current >> text=Declan R.') && await p.isVisible('#view-history .page-current .badge.b-done'));
+  await p.click('#view-history .page-current .day-list .item-link >> nth=0'); await p.waitForTimeout(900);
+  check('Opening a day from History shows its checklist', await p.isVisible('#view-history .page-current .task-list'));
+  await p.click('#view-history .page-current .navbar .back'); await p.waitForTimeout(700);
+  await p.click('.tab-link[href="#view-clients"]'); await p.waitForTimeout(700);
 
   // Empty state: add a client with no tasks
   await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
@@ -128,13 +148,24 @@ fs.mkdirSync(out, { recursive: true });
   await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
   await shot('01-clients-two');
 
-  // Today's Shift and Settings tabs
-  await p.click('.tab-link[href="#view-shift"]'); await p.waitForTimeout(900);
-  await shot('today-tab');
+  // Settings tab
   await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
   await shot('12-settings');
   await p.evaluate(() => document.querySelector('#view-settings .page-content').scrollTo(0, 99999));
   await shot('12-settings-bottom');
+  check('Settings has no client preset reasons', !(await p.textContent('#view-settings')).includes('Preset reasons'));
+
+  // Next day: move today's records to yesterday; today starts fresh from the template
+  await p.evaluate(() => new Promise((r) => { const q = indexedDB.open('shift-checklist'); q.onsuccess = () => { const t = q.result.transaction('shifts', 'readwrite'); const st = t.objectStore('shifts'); st.getAll().onsuccess = (e) => { const d = new Date(); d.setDate(d.getDate() - 1); const y = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; e.target.result.forEach((s) => st.put({ ...s, date: y })); }; t.oncomplete = () => { q.result.close(); r(); }; }; }));
+  await p.reload(); await p.waitForTimeout(1500);
+  await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(900);
+  await shot('02-next-day');
+  check('Next day: same tasks, all To do again', (await p.$$(`${V} .badge.b-todo`)).length === 10);
+  await p.click(`${V} .item-title:text-is("Past days")`); await p.waitForTimeout(900);
+  await shot('past-days');
+  check('Past days lists yesterday', (await p.$$(`${V} .day-list li`)).length === 1);
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(600);
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(600);
 
   // A phone that had a passcode before it was removed opens with no lock, data intact
   await p.evaluate(() => new Promise((r) => { const q = indexedDB.open('shift-checklist'); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').put({ key: 'passcode', value: { salt: 'x', hash: 'y' } }); t.oncomplete = () => { q.result.close(); r(); }; }; }));
