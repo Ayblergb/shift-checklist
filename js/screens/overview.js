@@ -149,7 +149,7 @@ export default (props, ctx) => {
       }
       return $h`
         <li class="swipeout" key=${t.id} data-task=${t.id}>
-          <a class="item-link item-content swipeout-content" @click=${() => openTask(t.id)}>${inner}</a>
+          <div class="swipeout-content"><a class="item-link item-content" @click=${() => openTask(t.id)}>${inner}</a></div>
           <div class="swipeout-actions-left">
             <a class="sw-done swipeout-overswipe swipeout-close" @click=${() => onSwipeDone(t)}>✓ Done</a>
           </div>

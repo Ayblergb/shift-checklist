@@ -89,7 +89,7 @@ export default (props, ctx) => {
                 const n = todoBadge(c);
                 return $h`
                 <li class="swipeout" key=${c.id}>
-                  <a class="item-link item-content swipeout-content" href=${`/client/${c.id}/`}>
+                  <div class="swipeout-content"><a class="item-link item-content" href=${`/client/${c.id}/`}>
                     <div class="item-media"><div class="avatar">${initials(c)}</div></div>
                     <div class="item-inner">
                       <div class="item-title">
@@ -98,7 +98,7 @@ export default (props, ctx) => {
                       </div>
                       <div class="item-after">${n > 0 ? $h`<span class="badge b-count" aria-label="${n} to do">${n}</span>` : ''}</div>
                     </div>
-                  </a>
+                  </a></div>
                   <div class="swipeout-actions-right">
                     <a class="sw-archive swipeout-close" @click=${() => archive(c)}>Archive</a>
                   </div>
