@@ -8,8 +8,8 @@ export default (props, ctx) => {
   const { $h, $f7route, $f7, $update, $el, $onMounted } = ctx;
   const editing = $f7route.query && $f7route.query.clientId ? getClient($f7route.query.clientId) : null;
   const f = editing
-    ? { firstName: editing.firstName, lastInitial: editing.lastInitial || '', pronoun: editing.pronoun || 'they', shiftStart: editing.shiftStart || '', shiftEnd: editing.shiftEnd || '', shiftDays: [...(editing.shiftDays || [])] }
-    : { firstName: '', lastInitial: '', pronoun: 'they', shiftStart: '09:00', shiftEnd: '15:00', shiftDays: [] };
+    ? { firstName: editing.firstName, lastInitial: editing.lastInitial || '', pronoun: ['he', 'she'].includes(editing.pronoun) ? editing.pronoun : '', shiftStart: editing.shiftStart || '', shiftEnd: editing.shiftEnd || '', shiftDays: [...(editing.shiftDays || [])] }
+    : { firstName: '', lastInitial: '', pronoun: '', shiftStart: '09:00', shiftEnd: '15:00', shiftDays: [] };
   const start = JSON.stringify(f);
   const dirty = () => JSON.stringify(f) !== start;
   const ok = () => f.firstName.trim().length > 0;
@@ -80,12 +80,11 @@ export default (props, ctx) => {
             </li>
           </ul>
         </div>
-        <div class="footnote" style="padding-top:0">First name and last initial only. Don't add surnames, addresses or NDIS numbers.</div>
 
-        <div class="block-title">Pronoun · used in the case note</div>
+        <div class="block-title">Gender</div>
         <div class="block" style="margin-top:0">
           <div class="segmented segmented-strong">
-            ${['he', 'she', 'they'].map((p) => $h`<button type="button" class="button ${f.pronoun === p ? 'button-active' : ''}" @click=${() => setPronoun(p)}>${p}</button>`)}
+            ${[['he', 'Male'], ['she', 'Female']].map(([p, l]) => $h`<button type="button" class="button ${f.pronoun === p ? 'button-active' : ''}" @click=${() => setPronoun(p)}>${l}</button>`)}
             <span class="segmented-highlight"></span>
           </div>
         </div>
@@ -111,7 +110,6 @@ export default (props, ctx) => {
         <div class="weekdays" role="group" aria-label="Shift days">
           ${[1, 2, 3, 4, 5, 6, 0].map((d) => $h`<button type="button" class=${f.shiftDays.includes(d) ? 'on' : ''} aria-pressed=${f.shiftDays.includes(d) ? 'true' : 'false'} @click=${() => toggleDay(d)}>${WEEKDAYS_SHORT[d]}</button>`)}
         </div>
-        <div class="footnote" style="padding-top:0">Clients with a shift today come first, and open from the Today's Shift tab.</div>
       </div>
     </div>
   </div>

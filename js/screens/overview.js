@@ -98,7 +98,7 @@ export default (props, ctx) => {
   return () => {
     const client = getClient(clientId);
     if (!client) {
-      return $h`<div class="page"><div class="navbar"><div class="navbar-bg"></div><div class="navbar-inner">${isRoot ? '' : $h`<div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>`}<div class="title">Client</div></div></div><div class="page-content"><div class="empty"><h3>Client not found</h3><p>They may have been archived.</p></div></div></div>`;
+      return $h`<div class="page"><div class="navbar"><div class="navbar-bg"></div><div class="navbar-inner">${isRoot ? '' : $h`<div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>`}<div class="title">Client</div></div></div><div class="page-content"><div class="empty"><h3>Client not found</h3></div></div></div>`;
     }
     const st = shiftState(clientId);
     const { shift, locked, stale } = st;
@@ -178,7 +178,6 @@ export default (props, ctx) => {
       <div class="empty">
         <div class="big">${icon($h, 'clip')}</div>
         <h3>No tasks yet</h3>
-        <p>Add a category and a few tasks so you know what to do on shift.</p>
         <a class="button button-tonal" href=${`/client/${clientId}/task-form/`}>Add First Task</a>
       </div>
     ` : $h`
@@ -195,7 +194,7 @@ export default (props, ctx) => {
           </div>
         </div>
 
-        ${visible.length === 0 ? $h`<div class="empty" style="padding-top:36px"><h3>Nothing here</h3><p>No tasks match this filter.</p></div>` : ''}
+        ${visible.length === 0 ? $h`<div class="empty" style="padding-top:36px"><h3>Nothing here</h3></div>` : ''}
 
         ${visible.map((g) => {
           const done = g.tasks.filter((t) => m[t.id]).length;

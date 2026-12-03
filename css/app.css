@@ -138,9 +138,14 @@ body { -webkit-tap-highlight-color: transparent; }
 .counter.max { color: var(--sc-red); }
 .link-row { padding: 10px 16px 0; }
 .link-row .link { font-size: 15px; min-height: 36px; }
-.time-input input[type=time] { text-align: right; color: var(--f7-theme-color); font-size: 17px; background: var(--sc-fill); border-radius: 8px; padding: 6px 10px; min-width: 110px; height: 36px; -webkit-appearance: none; appearance: none; border: 0; }
+/* Time rows look like iOS Settings: plain grey value on the right, no box. */
+.time-input { display: flex; align-items: center; justify-content: flex-end; align-self: stretch; }
+.time-input input[type=time] { -webkit-appearance: none; appearance: none; border: 0; outline: 0; background: transparent; box-shadow: none; border-radius: 0; color: var(--f7-list-item-after-text-color, var(--sc-sub)); font: inherit; font-size: 17px; line-height: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; width: auto; min-width: 90px; text-align: right; display: block; }
+.time-input input[type=time]:focus { color: var(--f7-theme-color); }
 .dark .time-input input[type=time] { color-scheme: dark; }
-.time-input input[type=time]::-webkit-date-and-time-value { text-align: right; }
+.time-input input[type=time]::-webkit-date-and-time-value { text-align: right; margin: 0; padding: 0; line-height: 22px; min-height: 0; }
+.time-input input[type=time]::-webkit-datetime-edit { padding: 0; line-height: 22px; }
+.time-input input[type=time]::-webkit-calendar-picker-indicator { display: none; }
 .time-input .clear-time { color: var(--sc-sub); margin-left: 8px; font-size: 14px; }
 
 /* Edit mode */
@@ -230,3 +235,9 @@ body { -webkit-tap-highlight-color: transparent; }
   .progress-card .top { flex-direction: column; gap: 2px; }
   .seg-who .button { font-size: 12px; padding: 0 4px; }
 }
+
+/* Text rows: label on the left, typing on the right, on one line (iOS Settings style). */
+.list .item-input-inline .item-inner { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; padding-top: 0; padding-bottom: 0; min-height: 44px; }
+.list .item-input-inline .item-title.item-label { width: auto; flex: none; max-width: 45%; margin: 0 12px 0 0; padding: 0; font-size: 17px; color: var(--f7-list-item-title-text-color, inherit); font-weight: 400; line-height: 22px; align-self: center; }
+.list .item-input-inline .item-input-wrap { flex: 1; min-width: 0; margin: 0; align-self: center; }
+.list .item-input-inline .item-input-wrap input { text-align: right; height: 44px; line-height: 22px; padding: 0; }

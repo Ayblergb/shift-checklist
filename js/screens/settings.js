@@ -99,7 +99,7 @@ export default (props, ctx) => {
   <div class="page-content">
 
     <div class="block-title">Preset reasons${c ? ` · ${clientName(c)}` : ''}</div>
-    ${!c ? $h`<div class="block"><p class="text-color-gray">Add a client to set up their preset reasons.</p></div>` : $h`
+    ${!c ? $h`<div class="block"><p class="text-color-gray">No clients yet</p></div>` : $h`
       <div>
         ${clients.length > 1 ? $h`
           <div class="list list-strong inset list-dividers">
@@ -126,7 +126,6 @@ export default (props, ctx) => {
             </li>
           </ul>
         </div>
-        <div class="footnote">These appear as chips when a task is marked Not done. Drag to reorder.</div>
       </div>`}
 
     <div class="block-title">Case notes</div>
@@ -142,7 +141,6 @@ export default (props, ctx) => {
         ${toggleRow('Ask for prompt count', 'askPrompts')}
       </ul>
     </div>
-    <div class="footnote">"Ask for prompt count" switches the prompts question off for every task at once.</div>
 
     <div class="block-title">Clean-up</div>
     <div class="list list-strong inset list-dividers">
@@ -153,7 +151,6 @@ export default (props, ctx) => {
         </li>
       </ul>
     </div>
-    <div class="footnote">Saved notes and shift records older than this are deleted automatically when the app opens. Your clients and tasks are kept.</div>
 
     <div class="block-title">Backup</div>
     <div class="list list-strong inset list-dividers">
@@ -162,7 +159,6 @@ export default (props, ctx) => {
         <li><a class="item-link item-content" @click=${doImport}><div class="item-inner"><div class="item-title tint">Import Backup</div></div></a></li>
       </ul>
     </div>
-    <div class="footnote">Makes one locked file with your clients, tasks, shifts and notes. Save it to Files or AirDrop it to yourself.</div>
 
     <div class="block-title">Data</div>
     <div class="list list-strong inset list-dividers">
@@ -173,10 +169,9 @@ export default (props, ctx) => {
         <li><a class="item-link item-content" href="/settings/archived/"><div class="item-inner"><div class="item-title">Archived clients</div><div class="item-after">${arch}</div></div></a></li>
       </ul>
     </div>
-    <div class="footnote">Everything stays on this iPhone. Nothing is sent anywhere unless you tap Copy, Share or Export Backup. "Protected" means iOS has agreed not to clear the app's data; adding the app to your Home Screen helps.</div>
 
     <div class="block" style="margin-top:28px">
-      <p class="text-color-gray" style="font-size:13px;line-height:1.45;text-align:center">Shift Checklist · version 1<br />This app helps write the note. It isn't the official record. Check with your organisation before putting real client details in.</p>
+      <p class="text-color-gray" style="font-size:13px;text-align:center">Shift Checklist · version 1</p>
     </div>
   </div>
 </div>`;

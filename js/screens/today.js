@@ -34,7 +34,6 @@ export default (props, ctx) => {
       <div class="empty">
         <div class="big">${icon($h, 'calendar')}</div>
         <h3>No shift today</h3>
-        <p>None of your clients has a shift today. Pick a client to record a shift anyway.</p>
         <a class="button button-tonal" @click=${chooseClient}>Choose Client</a>
       </div>
     ` : $h`

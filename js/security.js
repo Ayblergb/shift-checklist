@@ -1,7 +1,6 @@
-// Welcome screen, and the 6-digit keypad used for the backup password.
-// The app passcode and lock screen were removed at Aydin's request (3 Dec 2026).
+// Start-up, and the 6-digit keypad used for the backup password.
+// The app passcode, lock screen and welcome screen were removed at Aydin's request (3 Dec 2026).
 import { S, isEmpty, seedSample, setSetting } from './db.js';
-import { importBackupFlow } from './backup.js';
 
 const overlay = () => document.getElementById('lock');
 const MARK = '<div class="app-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.5h6v1M8.5 10.5l1.2 1.2 2-2.2M13.5 11h2.5M8.5 15.5l1.2 1.2 2-2.2M13.5 16h2.5"/></svg></div>';
@@ -79,41 +78,15 @@ export async function createCode({ title, text, again, cancel }) {
   }
 }
 
-/* ---------- welcome (first launch, or no data on this phone) ---------- */
-function welcome() {
-  return new Promise((resolve) => {
-    const el = overlay();
-    el.hidden = false;
-    el.innerHTML = `${MARK}<h1>Shift Checklist</h1>
-      <p>Record each task on a support shift, then turn it into a plain case note to paste into your organisation's system.<br><br>There's no data on this phone yet. Everything you add stays on this phone.</p>
-      <div class="stack">
-        <a class="button button-fill button-large" data-a="sample">Try It with a Sample Client</a>
-        <a class="button button-tonal button-large" data-a="fresh">Start Fresh</a>
-        <a class="button button-large" data-a="import">Import Backup</a>
-      </div>`;
-    el.onclick = async (e) => {
-      const a = e.target.closest('[data-a]');
-      if (!a) return;
-      if (a.dataset.a === 'import') {
-        el.onclick = null;
-        const ok = await importBackupFlow({ skipConfirm: true });
-        if (ok) { location.reload(); return; }
-        resolve(welcome());
-        return;
-      }
-      el.onclick = null;
-      if (a.dataset.a === 'sample') await seedSample();
-      await setSetting('setupDone', true);
-      await setSetting('installedAt', new Date().toISOString());
-      hideOverlay();
-      resolve();
-    };
-  });
-}
-
 /* ---------- start-up ---------- */
 export async function startSecurity() {
-  if (isEmpty()) await welcome();
+  // No welcome screen: the app opens straight to Clients.
+  // (Add ?sample=1 to the link to load the Declan R. sample client on an empty phone, for testing.)
+  if (isEmpty()) {
+    if (/[?&]sample=1/.test(location.search)) await seedSample();
+    await setSetting('setupDone', true);
+    await setSetting('installedAt', new Date().toISOString());
+  }
   // Phones that set a passcode before it was removed: forget it, so nobody is locked out.
   if (S.settings.passcode) await setSetting('passcode', null);
 }

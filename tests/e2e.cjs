@@ -28,9 +28,16 @@ fs.mkdirSync(out, { recursive: true });
   const V = '#view-clients .page-current';
 
   await p.goto(BASE); await p.waitForTimeout(1500);
-  await shot('welcome');
-  await p.click('text=Try It with a Sample Client'); await p.waitForTimeout(600);
-  check('Sample client opens straight away, no passcode', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.'));
+  await shot('first-open');
+  check('First open goes straight to Clients (no welcome, no passcode)', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=No clients yet'));
+  await p.click('#view-clients .page-current >> text=Add Client'); await p.waitForTimeout(700);
+  await shot('add-client');
+  check('Add Client offers Male / Female, no "they"', await p.isVisible('.client-form button:text-is("Male")') && await p.isVisible('.client-form button:text-is("Female")') && !(await p.isVisible('.client-form button:text-is("they")')));
+  await p.click('.client-form .navbar .left .link'); await p.waitForTimeout(600);
+  // Load the sample client for the rest of the walk-through
+  await p.evaluate(() => new Promise((r) => { const q = indexedDB.deleteDatabase('shift-checklist'); q.onsuccess = r; q.onblocked = r; setTimeout(r, 1500); }));
+  await p.goto(BASE + '?sample=1'); await p.waitForTimeout(1500);
+  check('Sample client loads, no passcode', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.'));
   await shot('01-clients');
 
   await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(800);
