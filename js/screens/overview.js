@@ -123,7 +123,7 @@ export default (props, ctx) => {
         <div class="item-media"><span class="status-dot s-${status}" aria-hidden="true">${status === 'done' ? icon($h, 'check') : status === 'not' ? icon($h, 'cross') : ''}</span></div>
         <div class="item-inner">
           <div class="item-title-row">
-            <div class="item-title">${t.name}${t.removed ? $h`<span class="badge b-removed">Removed</span>` : ''}</div>
+            <div class="item-title">${e ? e.taskName : t.name}${t.removed ? $h`<span class="badge b-removed">Removed</span>` : ''}</div>
             <div class="item-after"><span class="badge b-${status}">${badge}</span></div>
           </div>
           <div class="item-subtitle sum">${entrySummary(e)}</div>

@@ -18,19 +18,21 @@ export function closeToast() {
 /** Every Save shows a toast (rule G.4). Optional Undo button. */
 export function toast(text, opts = {}) {
   const f7 = app();
-  if (current) { try { current.close(); current.destroy(); } catch (e) { /* */ } current = null; }
+  if (current) { try { current.close(); } catch (e) { /* */ } current = null; }
   const params = {
     text,
     position: 'bottom',
     closeTimeout: opts.undo ? 4000 : 1800,
     cssClass: 'app-toast',
     destroyOnClose: true,
+    // Take the closed toast out of the page so old ones never pile up.
+    on: { closed: (t) => { if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el); } },
   };
   if (opts.undo) {
     params.closeButton = true;
     params.closeButtonText = 'Undo';
     params.closeButtonColor = 'yellow';
-    params.on = { closeButtonClick: () => opts.undo() };
+    params.on.closeButtonClick = () => opts.undo();
   }
   current = f7.toast.create(params);
   current.open();

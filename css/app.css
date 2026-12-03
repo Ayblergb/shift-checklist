@@ -216,3 +216,17 @@ body { -webkit-tap-highlight-color: transparent; }
 .boot-error { position: fixed; left: 16px; right: 16px; top: 40%; padding: 16px; background: #fff3f2; color: #a00; border-radius: 12px; z-index: 99999; font: 15px -apple-system, sans-serif; }
 .list .item-media .svg-ic { width: 26px; height: 26px; color: var(--f7-theme-color); }
 .list .item-media .status-dot .svg-ic { width: 16px; height: 16px; color: #fff; }
+
+/* Mac and iPad: keep content to a comfortable reading width */
+@media (min-width: 760px) {
+  .page-content { padding-left: max(16px, calc((100% - 700px) / 2)); padding-right: max(16px, calc((100% - 700px) / 2)); }
+  .popup .page-content { padding-left: 0; padding-right: 0; }
+  .task-sheet { width: 640px; left: calc(50% - 320px); right: auto; }
+}
+.toast.modal-out { pointer-events: none !important; }
+/* Small phones (iPhone SE): let labels wrap instead of cutting off */
+.task-sheet .item-title, .task-list .item-title { white-space: normal; }
+@media (max-width: 380px) {
+  .progress-card .top { flex-direction: column; gap: 2px; }
+  .seg-who .button { font-size: 12px; padding: 0 4px; }
+}
