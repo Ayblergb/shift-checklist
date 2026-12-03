@@ -20,7 +20,7 @@ export default (props, ctx) => {
     </div>
   </div>
   <div class="page-content">
-    ${list.length === 0 ? $h`<div class="empty"><h3>No archived clients</h3><p>Swipe left on a client in the Clients tab to archive them. Their history is kept.</p></div>` : $h`
+    ${list.length === 0 ? $h`<div class="empty"><h3>No archived clients</h3></div>` : $h`
       <div>
         <div class="list list-strong inset list-dividers" style="margin-top:20px">
           <ul>${list.map((c) => $h`
@@ -29,7 +29,6 @@ export default (props, ctx) => {
               <div class="item-inner"><div class="item-title">${clientName(c)}</div><div class="item-after"><a class="button button-tonal button-small" @click=${() => restore(c)}>Restore</a></div></div>
             </li>`)}</ul>
         </div>
-        <div class="footnote">Archived clients are hidden from the Clients list. Their saved notes are kept.</div>
       </div>`}
   </div>
 </div>`;

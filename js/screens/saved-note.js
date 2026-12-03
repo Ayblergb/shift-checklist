@@ -30,12 +30,12 @@ export default (props, ctx) => {
     </div>
   </div>
   <div class="page-content">
-    ${!note ? $h`<div class="empty"><h3>Note not found</h3><p>It may have been deleted.</p></div>` : $h`
+    ${!note ? $h`<div class="empty"><h3>Note not found</h3></div>` : $h`
       <div>
         <div class="block-title" style="margin-top:20px">${client ? clientName(client) : ''}${shift ? ` · ${fmtDateShort(shift.date)} · ${shiftRange(shift.start, shift.end)}` : ''}</div>
         <div class="note-read">${note.savedText}</div>
-        <div class="hint">Saved ${note.savedAt ? fmtClock(note.savedAt) : ''}${note.updatedAt && note.updatedAt !== note.savedAt ? ` · updated ${fmtClock(note.updatedAt)}` : ''}. Paste it into your organisation's system. This app isn't the official record.</div>
-        ${shift && shift.status === 'in_progress' ? $h`<div class="hint warn">This shift was reopened. This note stays as saved until you finish the shift again.</div>` : ''}
+        <div class="hint">Saved ${note.savedAt ? fmtClock(note.savedAt) : ''}${note.updatedAt && note.updatedAt !== note.savedAt ? ` · updated ${fmtClock(note.updatedAt)}` : ''}</div>
+        ${shift && shift.status === 'in_progress' ? $h`<div class="hint warn">Shift reopened</div>` : ''}
       </div>`}
     <div style="height:24px"></div>
   </div>

@@ -33,7 +33,7 @@ export async function decryptBackup(file, password) {
 export async function exportBackup() {
   const pass = await createCode({
     title: 'Backup password',
-    text: 'Choose 6 digits to lock the backup file. You\'ll need them to bring it back. They can be different from your app passcode.',
+    text: 'Choose 6 digits to lock the backup file. You\'ll need them to bring it back.',
     again: 'Confirm backup password',
     cancel: 'Cancel',
   });
@@ -142,7 +142,7 @@ export function backupBanner($h) {
   const text = days == null ? 'You haven\'t made a backup yet.' : `Last backup ${days} days ago.`;
   return $h`
     <div class="banner info" role="status">
-      <div><b>${text}</b> iOS can clear website data when space runs low, so keep a backup file somewhere safe.</div>
+      <div><b>${text}</b></div>
       <div class="btns"><a class="button button-fill button-small" @click=${() => exportBackup()}>Back Up Now</a></div>
     </div>`;
 }

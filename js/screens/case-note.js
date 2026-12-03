@@ -76,7 +76,7 @@ export default (props, ctx) => {
         </div>
       </div>`;
     if (!shift) {
-      return $h`<div class="page">${nav}<div class="page-content"><div class="empty"><h3>Note not found</h3><p>This shift may have been deleted.</p></div></div></div>`;
+      return $h`<div class="page">${nav}<div class="page-content"><div class="empty"><h3>Note not found</h3></div></div></div>`;
     }
     const client = getClient(shift.clientId);
     const c = counts(shift.clientId, shift);
@@ -105,17 +105,15 @@ export default (props, ctx) => {
       <div>
         <div class="block-title">Saved note</div>
         <div class="note-read">${text}</div>
-        <div class="hint">This shift is finished. To change it, go back and tap the green banner, then Reopen Shift.</div>
       </div>
     ` : $h`
       <div>
-        <div class="block-title">Generated note · edit before saving</div>
+        <div class="block-title">Case note</div>
         <div class="list list-strong inset note-area">
           <ul><li class="item-content item-input"><div class="item-inner"><div class="item-input-wrap">
             <textarea value=${text} @input=${onInput} aria-label="Case note" disabled=${!ready}></textarea>
           </div></div></li></ul>
         </div>
-        <div class="hint">Written from fixed templates, not AI. Nothing leaves the phone until you copy or share it.</div>
         <div class="block finish"><a class="button button-fill button-large" @click=${save}>Save to History</a></div>
       </div>
     `}

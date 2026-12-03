@@ -67,7 +67,6 @@ export default (props, ctx) => {
       <div class="empty">
         <div class="big">${icon($h, 'people')}</div>
         <h3>No clients yet</h3>
-        <p>Add the people you support. Only a first name and last initial are kept.</p>
         <a class="button button-fill button-round" @click=${openAdd}>Add Client</a>
       </div>
     ` : $h`
@@ -106,7 +105,6 @@ export default (props, ctx) => {
               })}
             </ul>
           </div>
-          <div class="footnote">The badge shows tasks still to do today. Swipe left on a client to archive them.</div>
         `}
       </div>
     `}

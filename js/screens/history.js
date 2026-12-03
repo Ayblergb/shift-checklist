@@ -57,7 +57,6 @@ export default (props, ctx) => {
       <div class="empty">
         <div class="big">${icon($h, 'note')}</div>
         <h3>No case notes yet</h3>
-        <p>Saved notes will appear here after you finish a shift.</p>
       </div>
     ` : groups.map((g) => $h`
       <div key=${g.month}>
@@ -82,7 +81,6 @@ export default (props, ctx) => {
           </ul>
         </div>
       </div>`)}
-    ${items.length ? $h`<div class="footnote">Notes older than ${keep} days are deleted automatically. Change this in Settings.</div>` : ''}
     <div style="height:24px"></div>
   </div>
 </div>`;

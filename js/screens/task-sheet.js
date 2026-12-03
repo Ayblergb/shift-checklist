@@ -164,14 +164,13 @@ export default (props, ctx) => {
                     </li>` : ''}
                 </ul>
               </div>
-              ${asksTime && !f.time ? $h`<div class="footnote" style="padding-top:0">Leave the time empty to use the time you tap Save.</div>` : ''}
             </div>` : ''}
         </div>
       ` : $h`
         <div>
-          <div class="block-title">Reason · tap a preset</div>
+          <div class="block-title">Reason</div>
           <div class="chips" role="group" aria-label="Preset reasons">
-            ${reasons.length ? reasons.map((r) => $h`<div class="chip ${f.reason === r ? 'on' : ''}" role="button" aria-pressed=${f.reason === r ? 'true' : 'false'} @click=${() => chip(r)}><div class="chip-label">${r}</div></div>`) : $h`<span class="text-color-gray" style="font-size:14px">No presets yet. Type a note, then save it as a preset.</span>`}
+            ${reasons.length ? reasons.map((r) => $h`<div class="chip ${f.reason === r ? 'on' : ''}" role="button" aria-pressed=${f.reason === r ? 'true' : 'false'} @click=${() => chip(r)}><div class="chip-label">${r}</div></div>`) : $h`<span class="text-color-gray" style="font-size:14px">No presets yet</span>`}
           </div>
         </div>
       `}
@@ -184,7 +183,6 @@ export default (props, ctx) => {
       </div>
       ${f.note.length >= 400 ? $h`<div class="counter ${f.note.length >= 500 ? 'max' : ''}">${f.note.length}/500</div>` : ''}
       ${f.outcome === 'not_done' ? $h`<div class="link-row"><a class="link" @click=${saveAsPreset}>+ Save note as a preset reason</a></div>` : ''}
-      ${f.outcome === 'not_done' && !ok ? $h`<div class="footnote">Pick a reason, or type a note of at least 3 characters.</div>` : ''}
 
       ${existing ? $h`<div class="block" style="margin-top:28px"><a class="button button-large button-tonal color-red" @click=${clearRecord}>Clear Record</a></div>` : ''}
     </div>

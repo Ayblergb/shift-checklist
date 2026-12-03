@@ -124,7 +124,7 @@ export default (props, ctx) => {
     ${cats.length ? $h`
       <div class="list list-strong inset list-dividers sortable sortable-enabled edit-list">
         <ul @sortable:sort=${onSort}>${rows}</ul>
-      </div>` : $h`<div class="block"><p class="text-color-gray">No categories yet. Add one to start adding tasks.</p></div>`}
+      </div>` : $h`<div class="block"><p class="text-color-gray">No categories yet</p></div>`}
 
     <div class="list list-strong inset list-dividers" style="margin-top:20px">
       <ul><li><a class="item-content" @click=${addCategory}>
@@ -132,7 +132,6 @@ export default (props, ctx) => {
         <div class="item-inner"><div class="item-title tint">Add category…</div></div>
       </a></li></ul>
     </div>
-    <div class="footnote">Drag the handle to reorder. Changes apply now to tasks not yet recorded today. Past records keep their old names.</div>
     <div style="height:24px"></div>
   </div>
 </div>`;

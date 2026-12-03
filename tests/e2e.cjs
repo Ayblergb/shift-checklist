@@ -28,11 +28,16 @@ fs.mkdirSync(out, { recursive: true });
   const V = '#view-clients .page-current';
 
   await p.goto(BASE); await p.waitForTimeout(1500);
-  await shot('welcome');
-  await p.click('text=Try It with a Sample Client'); await p.waitForTimeout(300);
-  await shot('create-passcode');
-  await code('123456'); await code('123456');
-  check('Passcode set and app opens', await p.evaluate(() => document.getElementById('lock').hidden));
+  await shot('first-open');
+  check('First open goes straight to Clients (no welcome, no passcode)', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=No clients yet'));
+  await p.click('#view-clients .page-current >> text=Add Client'); await p.waitForTimeout(700);
+  await shot('add-client');
+  check('Add Client offers Male / Female, no "they"', await p.isVisible('.client-form button:text-is("Male")') && await p.isVisible('.client-form button:text-is("Female")') && !(await p.isVisible('.client-form button:text-is("they")')));
+  await p.click('.client-form .navbar .left .link'); await p.waitForTimeout(600);
+  // Load the sample client for the rest of the walk-through
+  await p.evaluate(() => new Promise((r) => { const q = indexedDB.deleteDatabase('shift-checklist'); q.onsuccess = r; q.onblocked = r; setTimeout(r, 1500); }));
+  await p.goto(BASE + '?sample=1'); await p.waitForTimeout(1500);
+  check('Sample client loads, no passcode', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.'));
   await shot('01-clients');
 
   await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(800);
@@ -131,11 +136,11 @@ fs.mkdirSync(out, { recursive: true });
   await p.evaluate(() => document.querySelector('#view-settings .page-content').scrollTo(0, 99999));
   await shot('12-settings-bottom');
 
-  // Lock after reload
+  // A phone that had a passcode before it was removed opens with no lock, data intact
+  await p.evaluate(() => new Promise((r) => { const q = indexedDB.open('shift-checklist'); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').put({ key: 'passcode', value: { salt: 'x', hash: 'y' } }); t.oncomplete = () => { q.result.close(); r(); }; }; }));
   await p.reload(); await p.waitForTimeout(1500);
-  await shot('lock');
-  check('Lock screen shows no client names', !(await p.textContent('#lock')).includes('Declan'));
-  await code('123456');
+  check('Old passcode is ignored: no lock, data still there', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.'));
+  check('Settings has no passcode rows', !(await p.isVisible('#view-settings >> text=App passcode')) && !(await p.textContent('#view-settings')).includes('Auto-lock'));
 
   check('No leftover toasts in the page', (await p.$$('.toast')).length <= 1);
   console.log(checks.join('\n'));

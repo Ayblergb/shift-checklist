@@ -6,7 +6,7 @@ import { uid } from '../util.js';
 import { sentence } from '../notegen.js';
 
 const MAX_TASKS = 50;
-const PRON = { he: 'his', she: 'her', they: 'their' };
+const PRON = { he: 'his', she: 'her' };
 
 export default (props, ctx) => {
   const { $h, $f7route, $f7, $el, $update, $onMounted } = ctx;
@@ -86,7 +86,7 @@ export default (props, ctx) => {
     const prevDone = ph ? sentence(first, { noun: nn, phrase: ph, entry: { outcome: 'done', who: f.who ? 'independent' : null, prompts: 0 } }, false) : '';
     const prevNot = sentence(first, { noun: nn, phrase: ph, entry: { outcome: 'not_done', reason: '' } }, false);
     const catName = (cats.find((c) => c.id === f.categoryId) || {}).name || '';
-    const pron = PRON[(client && client.pronoun) || 'they'];
+    const pron = PRON[client && client.pronoun] || 'his';
 
     return $h`
 <div class="popup task-form">
@@ -144,7 +144,6 @@ export default (props, ctx) => {
               </li>`)}
           </ul>
         </div>
-        <div class="footnote" style="padding-top:0">Every task can be marked Done or Not done. These switches add the extra questions.</div>
 
         <div class="block-title">In the case note</div>
         <div class="list list-strong inset list-dividers">
@@ -167,7 +166,7 @@ export default (props, ctx) => {
           <small>Preview</small>
           ${prevDone || `${first} …`}<br />${prevNot}
         </div>
-        <div class="footnote">Write it in the past tense, as it reads after the client's name.${f.phraseEdited || f.nounEdited ? $h`<span> <a class="link" @click=${resetPhrase}>Reset to automatic</a></span>` : ''}</div>
+        ${f.phraseEdited || f.nounEdited ? $h`<div class="footnote"><a class="link" @click=${resetPhrase}>Reset to automatic</a></div>` : ''}
         <div style="height:32px"></div>
       </div>
     </div>

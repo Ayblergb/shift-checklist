@@ -4,9 +4,7 @@ import { activeClients, archivedClients, getClient, cleanUp } from '../model.js'
 import { useData, toast, confirmAction } from '../ui.js';
 import { clientName, fmtDateShort, dateKey } from '../util.js';
 import { exportBackup, importBackupFlow, daysSinceBackup } from '../backup.js';
-import { turnPasscodeOff, turnPasscodeOn, changePasscode } from '../security.js';
 
-const AUTO = [[0, 'Immediately'], [1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes']];
 const KEEP = [[30, '30 days'], [90, '90 days'], [365, '365 days']];
 
 export default (props, ctx) => {
@@ -58,17 +56,12 @@ export default (props, ctx) => {
 
   const setText = (k) => async (e) => { await setSetting(k, e.target.value.slice(0, 40)); };
   const toggle = (k) => async () => { await setSetting(k, !S.settings[k]); toast('Setting saved'); };
-  const setAuto = async (e) => { await setSetting('autoLock', Number(e.target.value)); toast('Setting saved'); };
   const setKeep = async (e) => {
     const days = Number(e.target.value);
     await setSetting('keepDays', days);
     const n = await cleanUp(days);
     toast(n ? `Setting saved. ${n} older ${n === 1 ? 'note' : 'notes'} deleted.` : 'Setting saved');
   };
-
-  const passOn = async () => { if (await turnPasscodeOn()) toast('Passcode on'); };
-  const passOff = async () => { if (await turnPasscodeOff()) toast('Passcode off'); };
-  const passChange = async () => { if (await changePasscode()) toast('Passcode changed'); };
 
   const doExport = () => exportBackup();
   const doImport = async () => { if (await importBackupFlow()) setTimeout(() => location.reload(), 600); };
@@ -106,7 +99,7 @@ export default (props, ctx) => {
   <div class="page-content">
 
     <div class="block-title">Preset reasons${c ? ` · ${clientName(c)}` : ''}</div>
-    ${!c ? $h`<div class="block"><p class="text-color-gray">Add a client to set up their preset reasons.</p></div>` : $h`
+    ${!c ? $h`<div class="block"><p class="text-color-gray">No clients yet</p></div>` : $h`
       <div>
         ${clients.length > 1 ? $h`
           <div class="list list-strong inset list-dividers">
@@ -133,7 +126,6 @@ export default (props, ctx) => {
             </li>
           </ul>
         </div>
-        <div class="footnote">These appear as chips when a task is marked Not done. Drag to reorder.</div>
       </div>`}
 
     <div class="block-title">Case notes</div>
@@ -149,29 +141,16 @@ export default (props, ctx) => {
         ${toggleRow('Ask for prompt count', 'askPrompts')}
       </ul>
     </div>
-    <div class="footnote">"Ask for prompt count" switches the prompts question off for every task at once.</div>
 
-    <div class="block-title">Privacy</div>
+    <div class="block-title">Clean-up</div>
     <div class="list list-strong inset list-dividers">
       <ul>
-        <li class="item-content">
-          <div class="item-inner"><div class="item-title">App passcode</div><div class="item-after">${s.passcode ? 'On' : 'Off'}</div></div>
-        </li>
-        ${s.passcode ? $h`
-          <li><a class="item-link item-content" @click=${passChange}><div class="item-inner"><div class="item-title tint">Change Passcode</div></div></a></li>
-          <li><a class="item-link item-content" @click=${passOff}><div class="item-inner"><div class="item-title red">Turn Passcode Off</div></div></a></li>
-        ` : $h`<li><a class="item-link item-content" @click=${passOn}><div class="item-inner"><div class="item-title tint">Turn Passcode On</div></div></a></li>`}
-        <li class="item-content inline-pick">
-          <div class="item-inner"><div class="item-title">Auto-lock</div><div class="item-after val">${(AUTO.find(([v]) => v === Number(s.autoLock)) || AUTO[2])[1]} ›</div></div>
-          ${sel(s.autoLock, AUTO, setAuto, 'Auto-lock')}
-        </li>
         <li class="item-content inline-pick">
           <div class="item-inner"><div class="item-title">Keep notes for</div><div class="item-after val">${(KEEP.find(([v]) => v === Number(s.keepDays)) || KEEP[1])[1]} ›</div></div>
           ${sel(s.keepDays, KEEP, setKeep, 'Keep notes for')}
         </li>
       </ul>
     </div>
-    <div class="footnote">Saved notes and shift records older than this are deleted automatically when the app opens. Your clients and tasks are kept.</div>
 
     <div class="block-title">Backup</div>
     <div class="list list-strong inset list-dividers">
@@ -180,7 +159,6 @@ export default (props, ctx) => {
         <li><a class="item-link item-content" @click=${doImport}><div class="item-inner"><div class="item-title tint">Import Backup</div></div></a></li>
       </ul>
     </div>
-    <div class="footnote">Makes one locked file with your clients, tasks, shifts and notes. Save it to Files or AirDrop it to yourself.</div>
 
     <div class="block-title">Data</div>
     <div class="list list-strong inset list-dividers">
@@ -191,10 +169,9 @@ export default (props, ctx) => {
         <li><a class="item-link item-content" href="/settings/archived/"><div class="item-inner"><div class="item-title">Archived clients</div><div class="item-after">${arch}</div></div></a></li>
       </ul>
     </div>
-    <div class="footnote">Everything stays on this iPhone. Nothing is sent anywhere unless you tap Copy, Share or Export Backup. "Protected" means iOS has agreed not to clear the app's data; adding the app to your Home Screen helps.</div>
 
     <div class="block" style="margin-top:28px">
-      <p class="text-color-gray" style="font-size:13px;line-height:1.45;text-align:center">Shift Checklist · version 1<br />This app helps write the note. It isn't the official record. Check with your organisation before putting real client details in.</p>
+      <p class="text-color-gray" style="font-size:13px;text-align:center">Shift Checklist · version 1</p>
     </div>
   </div>
 </div>`;
