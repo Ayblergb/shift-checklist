@@ -33,7 +33,7 @@ export async function decryptBackup(file, password) {
 export async function exportBackup() {
   const pass = await createCode({
     title: 'Backup password',
-    text: 'Choose 6 digits to lock the backup file. You\'ll need them to bring it back. They can be different from your app passcode.',
+    text: 'Choose 6 digits to lock the backup file. You\'ll need them to bring it back.',
     again: 'Confirm backup password',
     cancel: 'Cancel',
   });

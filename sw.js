@@ -1,6 +1,6 @@
 // Offline support: every file the app needs is cached on first visit,
 // so it opens with no internet connection (acceptance item 1).
-const VERSION = 'sc-v2';
+const VERSION = 'sc-v3';
 const FILES = [
   './',
   'index.html',

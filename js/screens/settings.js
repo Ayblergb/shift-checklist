@@ -4,9 +4,7 @@ import { activeClients, archivedClients, getClient, cleanUp } from '../model.js'
 import { useData, toast, confirmAction } from '../ui.js';
 import { clientName, fmtDateShort, dateKey } from '../util.js';
 import { exportBackup, importBackupFlow, daysSinceBackup } from '../backup.js';
-import { turnPasscodeOff, turnPasscodeOn, changePasscode } from '../security.js';
 
-const AUTO = [[0, 'Immediately'], [1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes']];
 const KEEP = [[30, '30 days'], [90, '90 days'], [365, '365 days']];
 
 export default (props, ctx) => {
@@ -58,17 +56,12 @@ export default (props, ctx) => {
 
   const setText = (k) => async (e) => { await setSetting(k, e.target.value.slice(0, 40)); };
   const toggle = (k) => async () => { await setSetting(k, !S.settings[k]); toast('Setting saved'); };
-  const setAuto = async (e) => { await setSetting('autoLock', Number(e.target.value)); toast('Setting saved'); };
   const setKeep = async (e) => {
     const days = Number(e.target.value);
     await setSetting('keepDays', days);
     const n = await cleanUp(days);
     toast(n ? `Setting saved. ${n} older ${n === 1 ? 'note' : 'notes'} deleted.` : 'Setting saved');
   };
-
-  const passOn = async () => { if (await turnPasscodeOn()) toast('Passcode on'); };
-  const passOff = async () => { if (await turnPasscodeOff()) toast('Passcode off'); };
-  const passChange = async () => { if (await changePasscode()) toast('Passcode changed'); };
 
   const doExport = () => exportBackup();
   const doImport = async () => { if (await importBackupFlow()) setTimeout(() => location.reload(), 600); };
@@ -151,20 +144,9 @@ export default (props, ctx) => {
     </div>
     <div class="footnote">"Ask for prompt count" switches the prompts question off for every task at once.</div>
 
-    <div class="block-title">Privacy</div>
+    <div class="block-title">Clean-up</div>
     <div class="list list-strong inset list-dividers">
       <ul>
-        <li class="item-content">
-          <div class="item-inner"><div class="item-title">App passcode</div><div class="item-after">${s.passcode ? 'On' : 'Off'}</div></div>
-        </li>
-        ${s.passcode ? $h`
-          <li><a class="item-link item-content" @click=${passChange}><div class="item-inner"><div class="item-title tint">Change Passcode</div></div></a></li>
-          <li><a class="item-link item-content" @click=${passOff}><div class="item-inner"><div class="item-title red">Turn Passcode Off</div></div></a></li>
-        ` : $h`<li><a class="item-link item-content" @click=${passOn}><div class="item-inner"><div class="item-title tint">Turn Passcode On</div></div></a></li>`}
-        <li class="item-content inline-pick">
-          <div class="item-inner"><div class="item-title">Auto-lock</div><div class="item-after val">${(AUTO.find(([v]) => v === Number(s.autoLock)) || AUTO[2])[1]} ›</div></div>
-          ${sel(s.autoLock, AUTO, setAuto, 'Auto-lock')}
-        </li>
         <li class="item-content inline-pick">
           <div class="item-inner"><div class="item-title">Keep notes for</div><div class="item-after val">${(KEEP.find(([v]) => v === Number(s.keepDays)) || KEEP[1])[1]} ›</div></div>
           ${sel(s.keepDays, KEEP, setKeep, 'Keep notes for')}

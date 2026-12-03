@@ -10,8 +10,7 @@ export const STORES = ['clients', 'categories', 'tasks', 'shifts', 'entries', 'n
 
 export const DEFAULT_SETTINGS = {
   workerName: '',
-  passcode: null, // { salt, hash } — never the passcode itself
-  autoLock: 5, // minutes in the background before locking; 0 = immediately
+  passcode: null, // no longer used: the app passcode was removed
   keepDays: 90, // saved notes and shift records older than this are deleted
   includeTimes: false,
   askPrompts: true,
@@ -130,9 +129,8 @@ export function snapshot() {
   return out;
 }
 
-/** Replace everything on this phone (Import Backup). Passcode on this phone is kept. */
+/** Replace everything on this phone (Import Backup). */
 export async function replaceAll(data) {
-  const keepPass = S.settings.passcode;
   await tx([...STORES, 'kv'], 'readwrite', (t) => {
     STORES.forEach((n) => {
       const os = t.objectStore(n);
@@ -141,14 +139,14 @@ export async function replaceAll(data) {
     });
     const kv = t.objectStore('kv');
     kv.clear();
-    const settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}), passcode: keepPass, setupDone: true };
+    const settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}), passcode: null, setupDone: true };
     Object.entries(settings).forEach(([key, value]) => kv.put({ key, value }));
   });
   await load();
   emitChange();
 }
 
-/** Delete every record (Forgot passcode). */
+/** Delete every record. */
 export async function eraseAll() {
   await tx([...STORES, 'kv'], 'readwrite', (t) => {
     [...STORES, 'kv'].forEach((n) => t.objectStore(n).clear());

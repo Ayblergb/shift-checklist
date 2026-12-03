@@ -15,7 +15,7 @@ An iPhone web app for support workers. Pick a client, record what happened with 
 - `js/notegen.js`: the case note templates (spec section 05). Fixed sentences, no AI.
 - `js/db.js` and `js/model.js`: on-device storage and shift rules.
 - `js/screens/`: one file per screen, numbered like the wireframe.
-- `js/security.js`, `js/backup.js`: passcode, lock screen, encrypted backup.
+- `js/security.js`, `js/backup.js`: welcome screen and encrypted backup (the app passcode was removed).
 - `sw.js`: offline cache. Bump `VERSION` when files change so phones pick up the update.
 
 ## Tests
