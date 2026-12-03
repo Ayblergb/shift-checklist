@@ -1,0 +1,144 @@
+// End-to-end walk-through with screenshots of every screen.
+// Run: python3 -m http.server 8765 (in the repo folder), then
+//      node tests/e2e.cjs [light|dark] [device name] [outdir]
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+
+const scheme = process.argv[2] || 'light';
+const deviceName = process.argv[3] || 'iPhone 13';
+const out = process.argv[4] || 'screenshots';
+const BASE = process.env.BASE || 'http://localhost:8765/';
+fs.mkdirSync(out, { recursive: true });
+
+(async () => {
+  const b = await chromium.launch();
+  const dev = deviceName === 'desktop' ? { viewport: { width: 1280, height: 860 } } : devices[deviceName];
+  const ctx = await b.newContext({ ...dev, colorScheme: scheme });
+  await ctx.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = d.files ? await d.files[0].text() : d.text; }; });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+  const p = await ctx.newPage();
+  const errs = [];
+  const checks = [];
+  const check = (name, ok) => { checks.push(`${ok ? 'PASS' : 'FAIL'}  ${name}`); };
+  p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  let n = 0;
+  const shot = async (name) => { n++; await p.waitForTimeout(450); await p.screenshot({ path: `${out}/${String(n).padStart(2, '0')}-${name}.png` }); };
+  const code = async (c) => { for (const d of c) await p.click(`#lock .keypad [data-k="${d}"]`); await p.waitForTimeout(450); };
+  const V = '#view-clients .page-current';
+
+  await p.goto(BASE); await p.waitForTimeout(1500);
+  await shot('welcome');
+  await p.click('text=Try It with a Sample Client'); await p.waitForTimeout(300);
+  await shot('create-passcode');
+  await code('123456'); await code('123456');
+  check('Passcode set and app opens', await p.evaluate(() => document.getElementById('lock').hidden));
+  await shot('01-clients');
+
+  await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(800);
+  await shot('02-overview');
+
+  const rec = async (name, f, shotName) => {
+    await p.click(`${V} .task-list .item-title:text-is("${name}")`); await p.waitForTimeout(700);
+    await f();
+    if (shotName) await shot(shotName);
+    await p.click('.task-sheet .link.save'); await p.waitForTimeout(700);
+  };
+  const who = (w) => p.click(`.task-sheet .seg-who button:text-is("${w}")`);
+  const plus = async (k) => { for (let i = 0; i < k; i++) await p.click('.task-sheet [aria-label="More prompts"]'); };
+  await rec('Brush teeth', () => who('Independent'));
+  await rec('Make bed', async () => { await who('Assisted'); await plus(2); }, '04-task-done');
+  await rec('Shower', async () => { await who('Worker did it'); await plus(3); });
+  await rec('Get dressed', async () => { await who('Independent'); await plus(1); });
+  await rec('Breakfast', async () => { await who('Assisted'); await plus(1); });
+  await rec('Lunch preparation', async () => {
+    await p.click('.task-sheet button:text-is("Not done")');
+    check('Not done Save is disabled before a reason', await p.isVisible('.task-sheet .link.save.disabled'));
+    await p.click('.task-sheet .chip:has-text("Unwell")');
+    await p.fill('.task-sheet textarea', 'Said he had a headache and wanted to rest.');
+  }, '05-task-not-done');
+
+  // 03 swipe right on Walk to the shops (touch)
+  await p.evaluate(() => { const el = [...document.querySelectorAll('#view-clients .page-current .item-title')].find((x) => x.textContent.trim() === 'Walk to the shops'); el.scrollIntoView({ block: 'center' }); });
+  await p.waitForTimeout(300);
+  const row = await p.$(`${V} li.swipeout:has(.item-title:text-is("Walk to the shops"))`);
+  const bb = await row.boundingBox();
+  if (dev.hasTouch) {
+    const cdp = await ctx.newCDPSession(p);
+    const y = bb.y + bb.height / 2;
+    const tp = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await tp('touchStart', bb.x + 30);
+    for (let i = 1; i <= 8; i++) { await tp('touchMove', bb.x + 30 + i * 12); await p.waitForTimeout(16); }
+    await p.waitForTimeout(200);
+    await shot('03-swipe');
+    for (let i = 9; i <= 22; i++) { await tp('touchMove', bb.x + 30 + i * 12); await p.waitForTimeout(16); }
+    await tp('touchEnd'); await p.waitForTimeout(600);
+    check('Swipe-Done shows "Marked done" with Undo', (await p.evaluate(() => document.querySelector('.toast.modal-in')?.innerText || '')).includes('Undo'));
+  } else {
+    await rec('Walk to the shops', () => who('Independent'));
+  }
+  await p.waitForTimeout(4200);
+  await p.evaluate(() => document.querySelector('#view-clients .page-current .page-content').scrollTo(0, 0));
+  await shot('02-overview-recorded');
+
+  // Edit mode, confirm delete, add task popup
+  await p.click(`${V} .navbar .right .link`); await p.waitForTimeout(800);
+  await shot('06-edit');
+  await p.click(`${V} [aria-label="Delete Wash dishes"]`); await p.waitForTimeout(600);
+  await shot('07-confirm-delete');
+  await p.click('.actions-modal >> text=Cancel'); await p.waitForTimeout(500);
+  await p.click(`${V} .add-row >> nth=0`); await p.waitForTimeout(800);
+  await p.fill('.task-form input[placeholder="e.g. Take medication"]', 'Water plants');
+  await p.waitForTimeout(200);
+  await shot('08-add-task');
+  await p.click('.task-form .navbar .left .link'); await p.waitForTimeout(500);
+  if (await p.isVisible('.actions-modal >> text=Discard Changes')) { await p.click('.actions-modal >> text=Discard Changes'); await p.waitForTimeout(500); }
+  await p.click(`${V} .navbar .right .link`); await p.waitForTimeout(800);
+
+  // Finish shift and case note
+  await p.click(`${V} >> text=Finish Shift`); await p.waitForTimeout(600);
+  await p.click('.dialog-button:has-text("Finish")'); await p.waitForTimeout(1100);
+  await shot('10-case-note');
+  const note = await p.inputValue(`${V} textarea`);
+  check('Case note matches the sample shift', note.includes('Morning routine: Declan brushed his teeth independently. Declan made his bed with partial assistance after 2 prompts. Showering was completed by the support worker after 3 prompts were given. Declan got dressed independently after 1 prompt.')
+    && note.includes('Lunch preparation was not completed. Reason: unwell. Said he had a headache and wanted to rest.')
+    && note.includes('Not recorded: Washing the dishes, Buying groceries, Paying at the checkout.')
+    && note.endsWith('6 of 10 tasks completed: 3 independently, 2 with partial assistance, 1 by the support worker. 1 not completed.'));
+  await p.click(`${V} >> text=Save to History`); await p.waitForTimeout(1100);
+  await shot('11-history');
+  await p.click(`${V} .media-list .item-link >> nth=0`); await p.waitForTimeout(800);
+  await shot('11-saved-note');
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(800);
+  await shot('02-overview-finished');
+  check('Finished shift shows the banner and locks rows', await p.isVisible(`${V} .banner.ok`) && !(await p.$(`${V} li.swipeout`)));
+
+  // Empty state: add a client with no tasks
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
+  await p.click('[aria-label="Add client"]'); await p.waitForTimeout(700);
+  await p.fill('.client-form input[placeholder="Required"]', 'Mia'); await p.fill('.client-form input[placeholder="e.g. R"]', 'T');
+  await p.click('.client-form .navbar .right .link'); await p.waitForTimeout(800);
+  await p.click(`${V} >> text=Mia T.`); await p.waitForTimeout(800);
+  await shot('09-empty-state');
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
+  await shot('01-clients-two');
+
+  // Today's Shift and Settings tabs
+  await p.click('.tab-link[href="#view-shift"]'); await p.waitForTimeout(900);
+  await shot('today-tab');
+  await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
+  await shot('12-settings');
+  await p.evaluate(() => document.querySelector('#view-settings .page-content').scrollTo(0, 99999));
+  await shot('12-settings-bottom');
+
+  // Lock after reload
+  await p.reload(); await p.waitForTimeout(1500);
+  await shot('lock');
+  check('Lock screen shows no client names', !(await p.textContent('#lock')).includes('Declan'));
+  await code('123456');
+
+  check('No leftover toasts in the page', (await p.$$('.toast')).length <= 1);
+  console.log(checks.join('\n'));
+  console.log(errs.length ? errs.join('\n') : 'no page errors');
+  await b.close();
+})();

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Shift Checklist">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Record a support shift task by task and turn it into a plain case note. Everything stays on this phone.">
+  <title>Shift Checklist</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/framework7-bundle.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Bottom tab bar with three views: Clients, Today's Shift, Settings -->
+    <div class="views tabs safe-areas">
+      <div class="toolbar toolbar-bottom tabbar tabbar-icons">
+        <div class="toolbar-inner">
+          <a href="#view-clients" class="tab-link tab-link-active" aria-label="Clients">
+            <i class="icon"><svg viewBox="0 0 24 24" class="tb-ic"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.7-.1 4.8 1.5 5.4 4.4"/></svg></i>
+            <span class="tabbar-label">Clients</span>
+          </a>
+          <a href="#view-shift" class="tab-link" aria-label="Today's Shift">
+            <i class="icon"><svg viewBox="0 0 24 24" class="tb-ic"><path d="M3.5 6l1.6 1.6L8 4.8M3.5 12l1.6 1.6L8 10.8M3.5 18l1.6 1.6L8 16.8M11 6.5h9.5M11 12.5h9.5M11 18.5h9.5"/></svg></i>
+            <span class="tabbar-label">Today's Shift</span>
+          </a>
+          <a href="#view-settings" class="tab-link" aria-label="Settings">
+            <i class="icon"><svg viewBox="0 0 24 24" class="tb-ic"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></i>
+            <span class="tabbar-label">Settings</span>
+          </a>
+        </div>
+      </div>
+      <div id="view-clients" class="view view-main view-init tab tab-active" data-name="clients" data-url="/clients/"></div>
+      <div id="view-shift" class="view view-init tab" data-name="shift" data-url="/today/"></div>
+      <div id="view-settings" class="view view-init tab" data-name="settings" data-url="/settings/"></div>
+    </div>
+  </div>
+
+  <!-- Lock screen: shows the app name only, never client names -->
+  <div id="lock" class="lock" hidden></div>
+
+  <noscript>Shift Checklist needs JavaScript turned on.</noscript>
+  <script src="vendor/framework7-bundle.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
