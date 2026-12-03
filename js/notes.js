@@ -1,4 +1,4 @@
-// Shift actions: swipe Done, Finish Shift, Save to History, Reopen, Start another shift.
+// Day actions: swipe Done, Mark Complete, and keeping the case note in step with the records.
 // Case note wording lives in notegen.js (spec section 05).
 import { S, put, remove } from './db.js';
 import {
@@ -6,13 +6,13 @@ import {
 } from './model.js';
 import { buildNote } from './notegen.js';
 import { toast, ask } from './ui.js';
-import { uid, nowHM, clientName, plural } from './util.js';
+import { uid, nowHM, today, clientName, plural } from './util.js';
 
 /** Swipe right: Done, Independent, 0 prompts, time now, with Undo for 4 seconds (R03.1, R03.2). */
-export async function swipeDone(client, task) {
-  const before = shiftState(client.id);
-  const shift = await ensureShift(client);
-  const created = !before.shift || before.locked;
+export async function swipeDone(client, task, date = today()) {
+  const before = shiftState(client.id, date);
+  const shift = await ensureShift(client, date);
+  const created = !before.shift;
   const asks = task.asks || { who: true, prompts: true, time: true };
   const prev = entryMap(shift.id)[task.id];
   const { entry, previous } = await saveEntry(shift, task, {
@@ -74,7 +74,10 @@ export async function syncDraft(shift) {
     return { note: n, changed: false };
   }
   if (n.draftText == null) {
-    n = { ...n, draftText: gen, draftGenerated: gen, draftEdited: false };
+    // Notes saved before Mark Complete existed: keep the saved wording as the note.
+    n = n.savedText
+      ? { ...n, draftText: n.savedText, draftGenerated: gen, draftEdited: n.savedText !== gen }
+      : { ...n, draftText: gen, draftGenerated: gen, draftEdited: false };
     await put('notes', n);
     return { note: n, changed: false };
   }
@@ -89,45 +92,20 @@ export async function syncDraft(shift) {
   return { note: n, changed: false };
 }
 
-/** Finish Shift (lifecycle "Finishing"). */
-export async function finishShift(client, router) {
-  const st = shiftState(client.id);
-  if (st.locked) return;
-  let shift = st.shift;
-  const c = counts(client.id, shift);
-  if (c.done + c.notDone === 0) {
-    const go = await ask('No tasks recorded', 'Finish anyway? The note will say no tasks were recorded.', 'Go Back', 'Finish');
-    if (!go) return;
-    shift = await ensureShift(client);
-  } else if (c.todo > 0) {
-    const go = await ask(`${plural(c.todo, 'task', 'tasks')} not recorded`, 'They\'ll be listed in the note.', 'Go Back', 'Finish');
-    if (!go) return;
+/** Mark Complete (or not). Nothing locks: the day can still be changed afterwards. */
+export async function setComplete(client, date, complete) {
+  let shift = shiftState(client.id, date).shift;
+  if (complete) {
+    const c = counts(client.id, shift);
+    if (c.todo > 0 && c.todo < c.total) {
+      const go = await ask(`${plural(c.todo, 'task', 'tasks')} not recorded`, '', 'Go Back', 'Mark Complete');
+      if (!go) return;
+    }
+    shift = await ensureShift(client, date);
+    await put('shifts', { ...getShift(shift.id), status: 'finished', finishedAt: new Date().toISOString() });
+    toast('Marked complete');
+  } else if (shift) {
+    await put('shifts', { ...getShift(shift.id), status: 'in_progress', finishedAt: null });
+    toast('Marked not complete');
   }
-  router.navigate(`/note/${shift.id}/`);
-}
-
-/** Save to History (lifecycle "Saved"): the shift is finished and its rows lock. */
-export async function saveToHistory(shift, text) {
-  const n = noteForShift(shift.id);
-  const now = new Date().toISOString();
-  await put('notes', {
-    ...(n || { id: uid(), shiftId: shift.id, clientId: shift.clientId }),
-    savedText: text,
-    savedAt: (n && n.savedAt) || now, // saving again keeps the time it was first saved
-    updatedAt: now,
-    draftText: null, draftGenerated: null, draftEdited: false,
-  });
-  await put('shifts', { ...getShift(shift.id), status: 'finished', finishedAt: now, firstSavedAt: shift.firstSavedAt || now });
-}
-
-/** Reopen Shift: entries unlock; the saved note stays until Finish Shift is tapped again. */
-export async function reopenShift(shift) {
-  await put('shifts', { ...getShift(shift.id), status: 'in_progress', finishedAt: null });
-  toast('Shift reopened');
-}
-
-/** Start another shift for the same client the same day. */
-export async function startAnotherShift(client) {
-  await ensureShift(client);
-  toast('New shift started');
 }

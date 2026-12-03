@@ -1,11 +1,12 @@
-// Screen 02 · Client overview (spec rules R02.1–R02.9, Shift lifecycle in section 03)
+// Screen 02 · A client's checklist for one day. Today by default; ?date=YYYY-MM-DD opens a past day.
+// The tasks come from the client's task template. Nothing locks: Mark Complete can be undone.
 import { put } from '../db.js';
 import {
-  getClient, shiftState, entryMap, counts, todaysTimes, discardShift, groupTasks,
+  getClient, shiftState, entryMap, counts, todaysTimes, groupTasks, isComplete, ensureShift,
 } from '../model.js';
-import { useData, toast, confirmAction, icon } from '../ui.js';
-import { clientName, fmtDateShort, fmtTime, fmtClock, shiftRange, today, plural } from '../util.js';
-import { swipeDone, finishShift, reopenShift, startAnotherShift } from '../notes.js';
+import { useData, toast, icon } from '../ui.js';
+import { clientName, fmtDateShort, fmtTime, shiftRange, today, plural } from '../util.js';
+import { swipeDone, setComplete } from '../notes.js';
 
 const WHO = { independent: 'Independent', assisted: 'Assisted', worker: 'Worker did it' };
 
@@ -27,24 +28,24 @@ export default (props, ctx) => {
   useData(ctx);
   const clientId = props.clientId || $f7route.params.id;
   const isRoot = !!props.isRoot;
+  const date = ($f7route.query && $f7route.query.date) || today();
+  const isToday = date === today();
   let filter = 'all';
 
   const setFilter = (f) => { filter = f; $update(); };
 
   const openTask = (taskId, mode) => {
-    const st = shiftState(clientId);
-    if (st.locked) { toast('This shift is finished. Reopen it to make changes.'); return; }
-    $f7router.navigate(`/client/${clientId}/task/${taskId}/${mode ? `?mode=${mode}` : ''}`);
+    const params = [isToday ? '' : `date=${date}`, mode ? `mode=${mode}` : ''].filter(Boolean).join('&');
+    $f7router.navigate(`/client/${clientId}/task/${taskId}/${params ? `?${params}` : ''}`);
   };
 
   // Tapping the times opens a picker for start and end (R02.1).
   const editTimes = () => {
     const client = getClient(clientId);
-    const st = shiftState(clientId);
-    const cur = st.shift ? { start: st.shift.start, end: st.shift.end } : todaysTimes(client);
+    const st = shiftState(clientId, date);
+    const cur = st.shift ? { start: st.shift.start, end: st.shift.end } : todaysTimes(client, date);
     $f7.dialog.create({
       title: 'Shift times',
-      text: st.shift ? 'For this shift.' : 'For today. Your usual times stay the same.',
       content: `<div class="list list-strong inset list-dividers time-dialog" style="margin:12px 0 0"><ul>
         <li class="item-content"><div class="item-inner"><div class="item-title">Starts</div><div class="item-after time-input"><input type="time" name="start" value="${cur.start || ''}"></div></div></li>
         <li class="item-content"><div class="item-inner"><div class="item-title">Ends</div><div class="item-after time-input"><input type="time" name="end" value="${cur.end || ''}"></div></div></li>
@@ -56,8 +57,9 @@ export default (props, ctx) => {
           onClick: async (d) => {
             const start = d.$el.find('input[name=start]').val();
             const end = d.$el.find('input[name=end]').val();
-            if (st.shift && !st.locked) await put('shifts', { ...st.shift, start, end });
-            else await put('clients', { ...getClient(clientId), timesOverride: { date: today(), start, end } });
+            if (st.shift) await put('shifts', { ...st.shift, start, end });
+            else if (isToday) await put('clients', { ...getClient(clientId), timesOverride: { date, start, end } });
+            else { const s = await ensureShift(getClient(clientId), date); await put('shifts', { ...s, start, end }); }
             toast('Shift times saved');
           },
         },
@@ -66,33 +68,19 @@ export default (props, ctx) => {
     }).open();
   };
 
-  const finishedActions = (shift) => {
-    const sheet = $f7.actions.create({
-      buttons: [
-        [
-          { text: `Shift finished at ${fmtClock(shift.finishedAt)}`, label: true },
-          { text: 'View Case Note', onClick: () => $f7router.navigate(`/note/${shift.id}/`) },
-          { text: 'Reopen Shift', onClick: () => reopenShift(shift) },
-          { text: 'Start Another Shift', onClick: () => startAnotherShift(getClient(clientId)) },
-        ],
-        [{ text: 'Cancel', bold: true }],
-      ],
-      on: { closed: (a) => a.destroy() },
-    });
-    sheet.open();
+  const toggleComplete = () => {
+    const st = shiftState(clientId, date);
+    setComplete(getClient(clientId), date, !isComplete(st.shift));
   };
 
-  const discardStale = async (shift) => {
-    const ok = await confirmAction({ label: `Discard the shift on ${fmtDateShort(shift.date)}? Its records will be deleted.`, button: 'Discard Shift' });
-    if (!ok) return;
-    await discardShift(shift);
-    toast('Shift discarded');
+  // The case note needs a day to belong to, so opening it makes today's checklist if needed.
+  const openNote = async () => {
+    const s = await ensureShift(getClient(clientId), date);
+    $f7router.navigate(`/note/${s.id}/`);
   };
-
-  const onFinish = () => finishShift(getClient(clientId), $f7router);
 
   // Swipe right: Done. Swipe left: Not done opens the sheet (R03).
-  const onSwipeDone = (task) => swipeDone(getClient(clientId), task);
+  const onSwipeDone = (task) => swipeDone(getClient(clientId), task, date);
   const onSwipeNot = (task) => openTask(task.id, 'not');
 
   return () => {
@@ -100,14 +88,14 @@ export default (props, ctx) => {
     if (!client) {
       return $h`<div class="page"><div class="navbar"><div class="navbar-bg"></div><div class="navbar-inner">${isRoot ? '' : $h`<div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>`}<div class="title">Client</div></div></div><div class="page-content"><div class="empty"><h3>Client not found</h3></div></div></div>`;
     }
-    const st = shiftState(clientId);
-    const { shift, locked, stale } = st;
+    const { shift } = shiftState(clientId, date);
+    const complete = isComplete(shift);
     const groups = groupTasks(clientId, shift);
     const m = entryMap(shift && shift.id);
     const c = counts(clientId, shift);
     const recorded = c.done + c.notDone;
-    const times = shift ? { start: shift.start, end: shift.end } : todaysTimes(client);
-    const dateLabel = fmtDateShort(shift ? shift.date : today());
+    const times = shift ? { start: shift.start, end: shift.end } : todaysTimes(client, date);
+    const dateLabel = isToday ? `Today, ${fmtDateShort(date)}` : fmtDateShort(date);
     const name = clientName(client);
 
     const visible = groups.map((g) => ({
@@ -128,9 +116,6 @@ export default (props, ctx) => {
           </div>
           <div class="item-subtitle sum">${entrySummary(e)}</div>
         </div>`;
-      if (locked) {
-        return $h`<li key=${t.id}><a class="item-link item-content" @click=${() => openTask(t.id)}>${inner}</a></li>`;
-      }
       return $h`
         <li class="swipeout" key=${t.id} data-task=${t.id}>
           <div class="swipeout-content"><a class="item-link item-content" @click=${() => openTask(t.id)}>${inner}</a></div>
@@ -148,37 +133,24 @@ export default (props, ctx) => {
   <div class="navbar navbar-large">
     <div class="navbar-bg"></div>
     <div class="navbar-inner">
-      ${isRoot ? '' : $h`<div class="left"><a class="link back"><i class="icon icon-back"></i><span>Clients</span></a></div>`}
+      ${isRoot ? '' : $h`<div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>`}
       <div class="title">${name}</div>
-      <div class="right"><a class="link" href=${`/client/${clientId}/edit/`}>Edit</a></div>
+      <div class="right"><a class="link" href=${`/client/${clientId}/setup/`}>Edit</a></div>
       <div class="title-large"><div class="title-large-text">${name}</div></div>
     </div>
   </div>
   <div class="page-content">
     <div class="nav-sub">
       <span>${dateLabel} ·</span>
-      ${locked ? $h`<span>${shiftRange(times.start, times.end) || 'No times set'}</span>` : $h`<a class="times" @click=${editTimes} aria-label="Change shift times">${shiftRange(times.start, times.end) || 'Set times'}</a>`}
+      <a class="times" @click=${editTimes} aria-label="Change shift times">${shiftRange(times.start, times.end) || 'Set times'}</a>
+      ${complete ? $h`<span class="done-pill">✓ Complete</span>` : ''}
     </div>
-
-    ${stale ? $h`
-      <div class="banner warn" role="status">
-        <div>Shift on <b>${fmtDateShort(stale.date)}</b> wasn't finished.</div>
-        <div class="btns">
-          <a class="button button-fill button-small" href=${`/note/${stale.id}/`}>Finish Now</a>
-          <a class="button button-tonal button-small color-red" @click=${() => discardStale(stale)}>Discard</a>
-        </div>
-      </div>` : ''}
-
-    ${locked ? $h`
-      <div class="banner ok tap" @click=${() => finishedActions(shift)} role="button">
-        <div class="row"><div>Shift finished at <b>${fmtClock(shift.finishedAt)}</b> · View case note</div><span class="chev">›</span></div>
-      </div>` : ''}
 
     ${groups.length === 0 ? $h`
       <div class="empty">
         <div class="big">${icon($h, 'clip')}</div>
         <h3>No tasks yet</h3>
-        <a class="button button-tonal" href=${`/client/${clientId}/task-form/`}>Add First Task</a>
+        <a class="button button-tonal" href=${`/client/${clientId}/edit/`}>Set Up Task Template</a>
       </div>
     ` : $h`
       <div>
@@ -201,22 +173,30 @@ export default (props, ctx) => {
           return $h`
           <div key=${'g' + g.cat.id}>
             <div class="block-title cat-title"><span>${g.cat.name}</span><span class="cat-count">${done}/${g.tasks.length}</span></div>
-            <div class="list list-strong inset list-dividers media-list task-list ${locked ? 'locked' : ''}">
+            <div class="list list-strong inset list-dividers media-list task-list">
               <ul>${g.shown.map(row)}</ul>
             </div>
           </div>`;
         })}
 
-        ${locked ? '' : $h`<div class="block finish"><a class="button button-fill button-large" @click=${onFinish}>Finish Shift</a></div>`}
+        <div class="block finish">
+          ${complete
+            ? $h`<a class="button button-tonal button-large color-green" @click=${toggleComplete} aria-label="Complete. Tap to mark not complete.">✓ Completed</a>`
+            : $h`<a class="button button-fill button-large" @click=${toggleComplete}>Mark Complete</a>`}
+        </div>
       </div>
     `}
 
     <div class="list list-strong inset list-dividers" style="margin-top:${groups.length ? '12px' : '28px'}">
       <ul>
-        <li><a class="item-link item-content" href=${`/client/${clientId}/history/`}>
+        <li><a class="item-link item-content" @click=${openNote}>
           <div class="item-media">${icon($h, 'note', 'row-ic')}</div>
-          <div class="item-inner"><div class="item-title">Case notes</div></div>
+          <div class="item-inner"><div class="item-title">Case note</div></div>
         </a></li>
+        ${isToday ? $h`<li><a class="item-link item-content" href=${`/client/${clientId}/history/`}>
+          <div class="item-media">${icon($h, 'calendar', 'row-ic')}</div>
+          <div class="item-inner"><div class="item-title">Past days</div></div>
+        </a></li>` : ''}
       </ul>
     </div>
     <div style="height:24px"></div>

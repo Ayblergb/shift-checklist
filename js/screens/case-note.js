@@ -1,7 +1,8 @@
-// Screen 10 · Case note (spec rules R10.1–R10.6, section 05 "When the note changes")
+// Screen 10 · Case note for one day. Always editable; it saves as you type and follows the records
+// until you edit it yourself (spec section 05 "When the note changes").
 import { put } from '../db.js';
 import { getShift, getClient, counts, noteForShift } from '../model.js';
-import { syncDraft, generateNote, saveToHistory } from '../notes.js';
+import { syncDraft, generateNote } from '../notes.js';
 import { toast, copyText, shareText, icon } from '../ui.js';
 import { fmtDateShort, shiftRange, clientName } from '../util.js';
 
@@ -15,14 +16,9 @@ export default (props, ctx) => {
   $onMounted(async () => {
     const shift = getShift(shiftId);
     if (!shift) { ready = true; $update(); return; }
-    if (shift.status === 'finished') {
-      const n = noteForShift(shiftId);
-      text = (n && n.savedText) || generateNote(shift);
-    } else {
-      const r = await syncDraft(shift);
-      text = r.note.draftText;
-      changed = r.changed;
-    }
+    const r = await syncDraft(shift);
+    text = r.note.draftText;
+    changed = r.changed;
     ready = true;
     $update();
   });
@@ -33,7 +29,7 @@ export default (props, ctx) => {
   const onInput = async (e) => {
     text = e.target.value;
     const n = noteForShift(shiftId);
-    if (n) await put('notes', { ...n, draftText: text, draftEdited: true });
+    if (n) await put('notes', { ...n, draftText: text, draftEdited: true, updatedAt: new Date().toISOString() });
   };
 
   const rewrite = async () => {
@@ -54,13 +50,6 @@ export default (props, ctx) => {
   const copy = () => copyText(text, textarea());
   const share = () => shareText(text, 'Case note', textarea());
 
-  const save = async () => {
-    const shift = getShift(shiftId);
-    await saveToHistory(shift, text);
-    $f7router.navigate(`/client/${shift.clientId}/history/`, { reloadCurrent: true });
-    toast('Saved to history');
-  };
-
   return () => {
     const shift = getShift(shiftId);
     const nav = $h`
@@ -80,7 +69,6 @@ export default (props, ctx) => {
     }
     const client = getClient(shift.clientId);
     const c = counts(shift.clientId, shift);
-    const finished = shift.status === 'finished';
     return $h`
 <div class="page" data-name="case-note">
   ${nav}
@@ -101,22 +89,11 @@ export default (props, ctx) => {
         </div>
       </div>` : ''}
 
-    ${finished ? $h`
-      <div>
-        <div class="block-title">Saved note</div>
-        <div class="note-read">${text}</div>
-      </div>
-    ` : $h`
-      <div>
-        <div class="block-title">Case note</div>
-        <div class="list list-strong inset note-area">
-          <ul><li class="item-content item-input"><div class="item-inner"><div class="item-input-wrap">
-            <textarea value=${text} @input=${onInput} aria-label="Case note" disabled=${!ready}></textarea>
-          </div></div></li></ul>
-        </div>
-        <div class="block finish"><a class="button button-fill button-large" @click=${save}>Save to History</a></div>
-      </div>
-    `}
+    <div class="list list-strong inset note-area">
+      <ul><li class="item-content item-input"><div class="item-inner"><div class="item-input-wrap">
+        <textarea value=${text} @input=${onInput} aria-label="Case note" disabled=${!ready}></textarea>
+      </div></div></li></ul>
+    </div>
     <div style="height:24px"></div>
   </div>
 </div>`;

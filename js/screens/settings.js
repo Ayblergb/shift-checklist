@@ -1,8 +1,8 @@
 // Screen 12 · Settings (spec rules R12.1–R12.5, section 07)
-import { S, put, setSetting, isPersisted, requestPersist } from '../db.js';
-import { activeClients, archivedClients, getClient, cleanUp } from '../model.js';
-import { useData, toast, confirmAction } from '../ui.js';
-import { clientName, fmtDateShort, dateKey } from '../util.js';
+import { S, setSetting, isPersisted, requestPersist } from '../db.js';
+import { archivedClients, cleanUp } from '../model.js';
+import { useData, toast } from '../ui.js';
+import { fmtDateShort, dateKey } from '../util.js';
 import { exportBackup, importBackupFlow, daysSinceBackup } from '../backup.js';
 
 const KEEP = [[30, '30 days'], [90, '90 days'], [365, '365 days']];
@@ -10,49 +10,10 @@ const KEEP = [[30, '30 days'], [90, '90 days'], [365, '365 days']];
 export default (props, ctx) => {
   const { $h, $update, $onMounted, $el, $f7 } = ctx;
   useData(ctx);
-  let pickedId = null;
-  let newReason = '';
   let persisted = null;
 
   $onMounted(async () => { persisted = await isPersisted(); $update(); });
   $f7.on('tabShow', async (el) => { if (el.id === 'view-settings') { persisted = await isPersisted(); $update(); } });
-
-  const client = () => {
-    const list = activeClients();
-    return getClient(pickedId) && !getClient(pickedId).archived ? getClient(pickedId) : list.slice().sort((a, b) => a.firstName.localeCompare(b.firstName))[0];
-  };
-
-  const pick = (e) => { pickedId = e.target.value; $update(); };
-
-  const addReason = async () => {
-    const c = client();
-    const t = newReason.trim().slice(0, 40);
-    if (!c || !t) return;
-    if ((c.reasons || []).some((r) => r.toLowerCase() === t.toLowerCase())) { toast('Already a preset'); return; }
-    await put('clients', { ...c, reasons: [...(c.reasons || []), t] });
-    newReason = ''; $update();
-    toast('Reason added');
-  };
-  const onReasonInput = (e) => { newReason = e.target.value; };
-  const onReasonKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); addReason(); } };
-
-  // Deleting a preset never changes past records (they keep the text they were saved with).
-  const delReason = async (r) => {
-    const c = client();
-    const ok = await confirmAction({ label: `Delete the preset “${r}”? Past records keep it.`, button: 'Delete Preset' });
-    if (!ok) return;
-    await put('clients', { ...c, reasons: c.reasons.filter((x) => x !== r) });
-    toast('Preset deleted');
-  };
-
-  const onSortReasons = async () => {
-    const c = client();
-    const lis = $el.value.find('.reasons-list li[data-reason]');
-    const order = [];
-    lis.each((li) => order.push(li.dataset.reason));
-    await put('clients', { ...c, reasons: order });
-    ctx.$f7router.refreshPage();
-  };
 
   const setText = (k) => async (e) => { await setSetting(k, e.target.value.slice(0, 40)); };
   const toggle = (k) => async () => { await setSetting(k, !S.settings[k]); toast('Setting saved'); };
@@ -60,7 +21,7 @@ export default (props, ctx) => {
     const days = Number(e.target.value);
     await setSetting('keepDays', days);
     const n = await cleanUp(days);
-    toast(n ? `Setting saved. ${n} older ${n === 1 ? 'note' : 'notes'} deleted.` : 'Setting saved');
+    toast(n ? `Setting saved. ${n} older ${n === 1 ? 'day' : 'days'} deleted.` : 'Setting saved');
   };
 
   const doExport = () => exportBackup();
@@ -74,8 +35,6 @@ export default (props, ctx) => {
 
   return () => {
     const s = S.settings;
-    const c = client();
-    const clients = activeClients().slice().sort((a, b) => a.firstName.localeCompare(b.firstName));
     const days = daysSinceBackup();
     const arch = archivedClients().length;
     const sel = (val, opts, onChange, label) => $h`<select @change=${onChange} aria-label=${label}>${opts.map(([v, l]) => $h`<option value=${String(v)} selected=${Number(val) === v}>${l}</option>`)}</select>`;
@@ -98,36 +57,6 @@ export default (props, ctx) => {
   </div>
   <div class="page-content">
 
-    <div class="block-title">Preset reasons${c ? ` · ${clientName(c)}` : ''}</div>
-    ${!c ? $h`<div class="block"><p class="text-color-gray">No clients yet</p></div>` : $h`
-      <div>
-        ${clients.length > 1 ? $h`
-          <div class="list list-strong inset list-dividers">
-            <ul><li class="item-content inline-pick">
-              <div class="item-inner"><div class="item-title">Client</div><div class="item-after val">${clientName(c)} ›</div></div>
-              <select @change=${pick} aria-label="Client">${clients.map((x) => $h`<option value=${x.id} selected=${x.id === c.id}>${clientName(x)}</option>`)}</select>
-            </li></ul>
-          </div>` : ''}
-        <div class="list list-strong inset list-dividers sortable sortable-enabled reasons-list edit-list">
-          <ul @sortable:sort=${onSortReasons}>
-            ${(c.reasons || []).map((r) => $h`
-              <li data-reason=${r} key=${c.id + r}>
-                <div class="item-content">
-                  <div class="item-media"><a class="del-hit" @click=${() => delReason(r)} aria-label=${`Delete ${r}`}><span class="del-ctl">−</span></a></div>
-                  <div class="item-inner"><div class="item-title">${r}</div></div>
-                </div>
-                <div class="sortable-handler" aria-label="Drag to reorder"></div>
-              </li>`)}
-            <li class="no-sorting">
-              <div class="item-content item-input reason-input">
-                <div class="item-media"><a class="del-hit" @click=${addReason} aria-label="Add reason"><span class="add-ctl">+</span></a></div>
-                <div class="item-inner"><div class="item-input-wrap"><input type="text" maxlength="40" placeholder="Add a reason" value=${newReason} @input=${onReasonInput} @keydown=${onReasonKey} enterkeyhint="done" /></div></div>
-              </div>
-            </li>
-          </ul>
-        </div>
-      </div>`}
-
     <div class="block-title">Case notes</div>
     <div class="list list-strong inset list-dividers">
       <ul>
@@ -146,8 +75,8 @@ export default (props, ctx) => {
     <div class="list list-strong inset list-dividers">
       <ul>
         <li class="item-content inline-pick">
-          <div class="item-inner"><div class="item-title">Keep notes for</div><div class="item-after val">${(KEEP.find(([v]) => v === Number(s.keepDays)) || KEEP[1])[1]} ›</div></div>
-          ${sel(s.keepDays, KEEP, setKeep, 'Keep notes for')}
+          <div class="item-inner"><div class="item-title">Keep history for</div><div class="item-after val">${(KEEP.find(([v]) => v === Number(s.keepDays)) || KEEP[1])[1]} ›</div></div>
+          ${sel(s.keepDays, KEEP, setKeep, 'Keep history for')}
         </li>
       </ul>
     </div>
