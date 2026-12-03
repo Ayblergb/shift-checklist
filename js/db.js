@@ -11,7 +11,7 @@ export const STORES = ['clients', 'categories', 'tasks', 'shifts', 'entries', 'n
 export const DEFAULT_SETTINGS = {
   workerName: '',
   passcode: null, // no longer used: the app passcode was removed
-  keepDays: 90, // saved notes and shift records older than this are deleted
+  keepDays: 0, // 0 = keep forever; otherwise days older than this are deleted
   includeTimes: false,
   askPrompts: true,
   lastBackup: null,

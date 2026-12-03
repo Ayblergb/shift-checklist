@@ -153,6 +153,20 @@ fs.mkdirSync(out, { recursive: true });
   await shot('12-settings');
   await p.evaluate(() => document.querySelector('#view-settings .page-content').scrollTo(0, 99999));
   await shot('12-settings-bottom');
+  // History is kept forever by default; records export as PDF and spreadsheet
+  check('Keep history for shows Forever', (await p.textContent('#view-settings .page-current')).includes('Forever'));
+  await p.click('#view-settings .page-current >> text=Export Records'); await p.waitForTimeout(700);
+  await shot('export-format');
+  await p.click('.actions-modal.modal-in >> text=Spreadsheet (CSV)'); await p.waitForTimeout(1200);
+  const csv = await p.evaluate(() => window.__shared || '');
+  check('Spreadsheet export has a row per task and the case note', csv.includes('Client,Date,Shift start') && csv.includes('Declan R.,') && csv.includes('Brush teeth,Done,Independent') && csv.includes('Case note'));
+  await p.evaluate(() => { window.__shared = ''; });
+  await p.click('#view-settings .page-current >> text=Export Records'); await p.waitForTimeout(700);
+  await p.click('.actions-modal.modal-in >> text=PDF'); await p.waitForTimeout(2500);
+  const pdf = await p.evaluate(() => window.__shared || '');
+  check('PDF export makes a PDF file', pdf.startsWith('%PDF'));
+  await p.waitForTimeout(400);
+
   check('Settings has no client preset reasons', !(await p.textContent('#view-settings')).includes('Preset reasons'));
 
   // Next day: move today's records to yesterday; today starts fresh from the template

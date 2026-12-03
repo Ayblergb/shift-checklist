@@ -27,8 +27,14 @@ async function boot() {
   window.f7app = app;
   app.on('actionsOpen dialogOpen', () => closeToast());
 
-  if (!isEmpty()) {
-    await cleanUp(S.settings.keepDays || 90);
+  // History is kept forever unless the worker picks a limit. Phones from before this
+  // change (which defaulted to 90 days) move to Forever once.
+  if (!S.settings.keepForeverSet) {
+    await setSetting('keepDays', 0);
+    await setSetting('keepForeverSet', true);
+  }
+  if (!isEmpty() && Number(S.settings.keepDays) > 0) {
+    await cleanUp(Number(S.settings.keepDays));
   }
   if (!S.settings.installedAt) await setSetting('installedAt', new Date().toISOString());
   requestPersist();
