@@ -6,6 +6,22 @@ import { startSecurity } from './security.js';
 import { closeToast } from './ui.js';
 
 const Framework7 = window.Framework7;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// Dynamic Type: read the iPhone's Text Size through the system body font (17px at the
+// default size) and scale the app's text by it, between 85% and 135% so layouts hold.
+function applyTextSize() {
+  if (!(window.CSS && CSS.supports('font', '-apple-system-body'))) return; // not an Apple device
+  const probe = document.createElement('span');
+  probe.style.cssText = 'font: -apple-system-body; position: absolute; visibility: hidden;';
+  document.body.appendChild(probe);
+  const px = parseFloat(getComputedStyle(probe).fontSize) || 17;
+  probe.remove();
+  const ts = Math.min(1.35, Math.max(0.85, px / 17));
+  document.documentElement.style.setProperty('--sc-ts', ts.toFixed(3));
+}
+applyTextSize();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTextSize(); });
 
 async function boot() {
   await load();
@@ -16,7 +32,8 @@ async function boot() {
     theme: 'ios', // iOS theme only (rule G.1)
     darkMode: 'auto', // follows the phone, switches straight away
     routes,
-    view: { iosSwipeBack: true, browserHistory: false, animate: true },
+    // Reduce Motion (iPhone setting): screens fade in place instead of sliding.
+    view: { iosSwipeBack: true, browserHistory: false, animate: true, transition: reduceMotion.matches ? 'f7-fade' : undefined },
     touch: { tapHold: true, tapHoldDelay: 400, activeState: true },
     actions: { convertToPopover: false },
     swipeout: { removeElements: false, noFollow: false },
@@ -25,6 +42,9 @@ async function boot() {
     statusbar: { enabled: false },
   });
   window.f7app = app;
+  reduceMotion.addEventListener('change', () => {
+    app.views.forEach((v) => { v.router.params.transition = reduceMotion.matches ? 'f7-fade' : undefined; });
+  });
   app.on('actionsOpen dialogOpen', () => closeToast());
 
   // History is kept forever unless the worker picks a limit. Phones from before this
