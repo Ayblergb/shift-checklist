@@ -146,7 +146,7 @@ export default (props, ctx) => {
                       <div class="item-inner">
                         <div class="item-title">Prompts before starting</div>
                         <div class="item-after">
-                          <div class="stepper stepper-fill stepper-raised-off">
+                          <div class="stepper">
                             <div class="stepper-button-minus ${f.prompts <= 0 ? 'disabled' : ''}" @click=${() => step(-1)} role="button" aria-label="Fewer prompts"></div>
                             <div class="stepper-input-wrap"><input type="text" readonly value=${String(f.prompts)} aria-label="Prompts" /></div>
                             <div class="stepper-button-plus ${f.prompts >= 20 ? 'disabled' : ''}" @click=${() => step(1)} role="button" aria-label="More prompts"></div>
