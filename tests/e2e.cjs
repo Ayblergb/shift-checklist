@@ -211,8 +211,79 @@ fs.mkdirSync(out, { recursive: true });
   check('Old passcode is ignored: no lock, data still there', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.'));
   check('Settings has no passcode rows', !(await p.isVisible('#view-settings >> text=App passcode')) && !(await p.textContent('#view-settings')).includes('Auto-lock'));
 
+  // Storage connection lost (iOS, after a long time in the background): the save reconnects and still lands
+  const breakWrites = (times) => p.evaluate((n) => {
+    window.__origTx = window.__origTx || IDBDatabase.prototype.transaction;
+    const o = window.__origTx;
+    IDBDatabase.prototype.transaction = function (stores, mode, ...rest) {
+      if (mode === 'readwrite' && n !== 0) { n -= 1; throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'InvalidStateError'); }
+      return o.call(this, stores, mode, ...rest);
+    };
+  }, times);
+  const fixWrites = () => p.evaluate(() => { if (window.__origTx) IDBDatabase.prototype.transaction = window.__origTx; });
+  await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(900);
+  await breakWrites(1);
+  await rec('Brush teeth', () => who('Independent'));
+  await fixWrites();
+  check('Lost connection: save retries quietly, no error shown', !(await p.isVisible('.dialog.modal-in')));
+  await p.reload(); await p.waitForTimeout(1500);
+  await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(900);
+  check('Lost connection: the retried save is really on the phone', (await p.$$(`${V} .badge.b-todo`)).length === 9);
+
+  // Storage keeps failing: the worker is told, the entry stays open, and Save works once storage is back
+  await breakWrites(-1);
+  await p.click(`${V} .task-list .item-title:text-is("Make bed")`); await p.waitForTimeout(700);
+  await who('Independent');
+  await p.click('.task-sheet .link.save'); await p.waitForTimeout(900);
+  await shot('save-failed');
+  check('Failed save shows "Couldn\'t save"', (await p.textContent('.dialog.modal-in').catch(() => '')).includes('Couldn\'t save'));
+  await p.click('.dialog.modal-in .dialog-button'); await p.waitForTimeout(500);
+  check('Failed save: the task sheet stays open with the entry', await p.isVisible('.task-sheet .link.save'));
+  await fixWrites();
+  await p.click('.task-sheet .link.save'); await p.waitForTimeout(900);
+  check('After storage is back, Save works', !(await p.isVisible('.task-sheet .link.save')) && (await p.$$(`${V} .badge.b-todo`)).length === 8);
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
+
+  // Backup: no password. Export makes a plain file; import asks nothing
+  await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
+  await p.evaluate(() => { window.__shared = ''; });
+  await p.click('#view-settings .page-current >> text=Export Backup'); await p.waitForTimeout(1500);
+  check('Export Backup asks for no password', await p.evaluate(() => document.getElementById('lock').hidden));
+  const bk = await p.evaluate(() => window.__shared || '');
+  let bkFile = {}; try { bkFile = JSON.parse(bk); } catch (e) { /* */ }
+  check('Backup file is plain (format 3) with the clients in it', bkFile.format === 3 && Array.isArray(bkFile.data && bkFile.data.clients) && bk.includes('Declan'));
+
+  const importFile = async (text) => {
+    await p.click('#view-settings .page-current >> text=Import Backup'); await p.waitForTimeout(700);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.actions-modal.modal-in >> text=Choose Backup File')]);
+    await fc.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await p.waitForTimeout(800);
+  };
+  // Import a backup that leaves Mia out, to prove it replaced the data
+  const noMia = JSON.parse(bk); noMia.data.clients = noMia.data.clients.filter((c) => c.firstName !== 'Mia');
+  await importFile(JSON.stringify(noMia));
+  check('Import Backup asks for no password', await p.evaluate(() => document.getElementById('lock').hidden));
+  await p.waitForTimeout(2500);
+  check('Backup imports with no password', await p.isVisible('#view-clients .page-current >> text=Declan R.') && !(await p.isVisible('#view-clients .page-current >> text=Mia T.')));
+
+  // An older backup locked with 6 digits still opens with the keypad (in it, Declan is renamed Oldfile)
+  const legacy = await p.evaluate(async () => {
+    const db = await import('./js/db.js'); const b = await import('./js/backup.js');
+    const d = db.snapshot(); d.clients = d.clients.map((c) => (c.firstName === 'Declan' ? { ...c, firstName: 'Oldfile' } : c));
+    return JSON.stringify(await b.makeOldLockedBackup(d, '246810'));
+  });
+  check('Older backup file is format 1', JSON.parse(legacy).format === 1);
+  await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
+  await importFile(legacy);
+  check('Older backup asks for 6 digits on the keypad', await p.isVisible('#lock .keypad'));
+  await code('111111'); await p.waitForTimeout(800);
+  check('Wrong digits don\'t open an older backup', (await p.textContent('#lock .err')).includes('didn\'t open'));
+  await code('246810'); await p.waitForTimeout(3000);
+  check('Older 6-digit backup still imports', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Oldfile R.'));
+
   check('No leftover toasts in the page', (await p.$$('.toast')).length <= 1);
   console.log(checks.join('\n'));
   console.log(errs.length ? errs.join('\n') : 'no page errors');
   await b.close();
+  if (checks.some((c) => c.startsWith('FAIL')) || errs.length) process.exitCode = 1;
 })();

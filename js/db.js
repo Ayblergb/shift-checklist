@@ -33,7 +33,7 @@ export const S = {
 let dbp = null;
 function openDB() {
   if (dbp) return dbp;
-  dbp = new Promise((resolve, reject) => {
+  const p = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -42,29 +42,75 @@ function openDB() {
       });
       if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', { keyPath: 'key' });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // iOS can drop the connection while the app sits in the background
+      // ("Connection to Indexed Database server lost"). Forget it, so the next
+      // read or write opens a fresh one instead of failing until the app restarts.
+      db.onclose = () => { if (dbp === p) dbp = null; };
+      db.onversionchange = () => { try { db.close(); } catch (e) { /* */ } if (dbp === p) dbp = null; };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
-  return dbp;
+  p.catch(() => { if (dbp === p) dbp = null; });
+  dbp = p;
+  return p;
 }
 
-function tx(storeNames, mode, fn) {
+/** Drop the current connection; the next call opens a new one. */
+function resetDB() {
+  const old = dbp;
+  dbp = null;
+  if (old) old.then((db) => { try { db.close(); } catch (e) { /* */ } }, () => {});
+}
+
+function attempt(storeNames, mode, fn) {
   return openDB().then((db) => new Promise((resolve, reject) => {
-    const t = db.transaction(storeNames, mode);
+    let t;
+    try { t = db.transaction(storeNames, mode); } catch (e) { reject(e); return; }
     let result;
     t.oncomplete = () => resolve(result);
     t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error);
-    result = fn(t);
+    t.onabort = () => reject(t.error || new DOMException('The save was cancelled', 'AbortError'));
+    try { result = fn(t); } catch (e) { try { t.abort(); } catch (x) { /* */ } reject(e); }
   }));
 }
 
+/**
+ * Run one transaction. If it fails (usually a lost connection on iOS), open a fresh
+ * connection and try once more. Every write here is a put, delete or clear by id,
+ * so running it twice is safe. A full phone won't be helped by retrying.
+ */
+async function tx(storeNames, mode, fn) {
+  try {
+    return await attempt(storeNames, mode, fn);
+  } catch (e) {
+    if (e && e.name === 'QuotaExceededError') throw e;
+    resetDB();
+    return attempt(storeNames, mode, fn);
+  }
+}
+
 function getAll(store) {
-  return openDB().then((db) => new Promise((resolve, reject) => {
-    const req = db.transaction(store, 'readonly').objectStore(store).getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
-  }));
+  return tx([store], 'readonly', (t) => t.objectStore(store).getAll()).then((req) => req.result || []);
+}
+
+/* ---------- save failures ---------- */
+// The screen shows a change straight away, then writes it to the phone. If that write
+// still fails after the retry, the screen would be showing something that isn't saved.
+// So: reload what's really stored (the screen then tells the truth) and tell the worker.
+const saveErrorListeners = new Set();
+export function onSaveError(fn) { saveErrorListeners.add(fn); return () => saveErrorListeners.delete(fn); }
+function guard(p) {
+  return p.catch(async (e) => {
+    console.warn('Save failed', e);
+    try { await load(); emitChange(); } catch (x) { /* the screen keeps what it has */ }
+    saveErrorListeners.forEach((fn) => { try { fn(e); } catch (x) { console.error(x); } });
+    const err = e instanceof Error || e instanceof DOMException ? e : new Error(String(e));
+    try { err.scReported = true; } catch (x) { /* */ }
+    throw err;
+  });
 }
 
 /* ---------- change notifications ---------- */
@@ -96,7 +142,7 @@ export function put(store, obj) {
   const i = list.findIndex((x) => x.id === obj.id);
   if (i >= 0) list[i] = obj; else list.push(obj);
   emitChange();
-  return tx([store], 'readwrite', (t) => { t.objectStore(store).put(JSON.parse(JSON.stringify(obj))); });
+  return guard(tx([store], 'readwrite', (t) => { t.objectStore(store).put(JSON.parse(JSON.stringify(obj))); }));
 }
 
 export function putMany(store, objs) {
@@ -106,20 +152,20 @@ export function putMany(store, objs) {
     if (i >= 0) list[i] = obj; else list.push(obj);
   });
   emitChange();
-  return tx([store], 'readwrite', (t) => { const os = t.objectStore(store); objs.forEach((o) => os.put(JSON.parse(JSON.stringify(o)))); });
+  return guard(tx([store], 'readwrite', (t) => { const os = t.objectStore(store); objs.forEach((o) => os.put(JSON.parse(JSON.stringify(o)))); }));
 }
 
 export function remove(store, ids) {
   const set = new Set([].concat(ids));
   S[store] = S[store].filter((x) => !set.has(x.id));
   emitChange();
-  return tx([store], 'readwrite', (t) => { const os = t.objectStore(store); set.forEach((id) => os.delete(id)); });
+  return guard(tx([store], 'readwrite', (t) => { const os = t.objectStore(store); set.forEach((id) => os.delete(id)); }));
 }
 
 export function setSetting(key, value) {
   S.settings[key] = value;
   emitChange();
-  return tx(['kv'], 'readwrite', (t) => { t.objectStore('kv').put({ key, value }); });
+  return guard(tx(['kv'], 'readwrite', (t) => { t.objectStore('kv').put({ key, value }); }));
 }
 
 /** Everything, as plain data, for Export Backup. */

@@ -1,4 +1,5 @@
-// Start-up, and the 6-digit keypad used for the backup password.
+// Start-up, and the 6-digit keypad (only to open backups made before backup passwords were removed).
+// There is no app passcode: the app always opens straight to Clients.
 // The app passcode, lock screen and welcome screen were removed at Aydin's request (3 Dec 2026).
 import { S, isEmpty, seedSample, setSetting } from './db.js';
 
@@ -61,22 +62,6 @@ export function keypad(opts) {
 }
 
 export function hideOverlay() { const el = overlay(); el.hidden = true; el.innerHTML = ''; }
-
-/** Create a 6-digit code, entered twice. Resolves with the code, or null if cancelled. */
-export async function createCode({ title, text, again, cancel }) {
-  for (;;) {
-    const first = await keypad({ title, text, cancel });
-    if (first == null) return null;
-    let mismatch = false;
-    const second = await keypad({
-      title: again, text: 'Enter the same 6 digits again.', cancel: 'Back',
-      validate: async (c) => { if (c !== first) { mismatch = true; return null; } return null; },
-    });
-    if (second == null) continue;
-    if (!mismatch) return first;
-    text = 'Those didn\'t match. Try again.';
-  }
-}
 
 /* ---------- start-up ---------- */
 export async function startSecurity() {
