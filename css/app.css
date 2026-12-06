@@ -162,8 +162,7 @@ body { -webkit-tap-highlight-color: transparent; }
 .task-sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--sc-sep); margin: 6px auto 0; flex: none; }
 .task-sheet .sh-bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 8px; flex: none; gap: 8px; }
 .task-sheet .sh-bar .title { font-weight: 600; font-size: 17px; text-align: center; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-sheet .sh-bar .link { min-height: 44px; padding: 0 10px; font-size: 17px; }
-.task-sheet .sh-bar .link.save { font-weight: 600; }
+.task-sheet .sh-bar { padding: 4px 12px 10px; }
 .task-sheet .sh-body { overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 .task-sheet .block-title:first-child { margin-top: 8px; }
 .seg-who .button { font-size: 13px; }
@@ -294,3 +293,42 @@ body { -webkit-tap-highlight-color: transparent; }
   .pbar i { transition: none; }
   .lock .dots.shake { animation: none; }
 }
+
+/* Tab bar: one even colour from Clients to Settings, in light and dark.
+   Framework7's glass draws lopsided inner shading and a grey pill behind the open tab, which reads
+   as a left-to-right fade. Here the bar is a single flat tint; the open tab shows in blue. */
+.ios .tabbar .toolbar-pane {
+  background-color: rgba(249, 249, 251, 0.94);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 6px 24px rgba(0, 0, 0, 0.12);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+.ios.dark .tabbar .toolbar-pane, .ios .dark .tabbar .toolbar-pane {
+  background-color: rgba(30, 30, 32, 0.94);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+.ios .tabbar .tab-link-highlight { display: none !important; }
+.ios .tabbar .tab-link, .ios .tabbar .tab-link-active { background: transparent; }
+
+/* Icon buttons in the top bars: xmark (cancel/close), checkmark (save/done), pencil (edit). */
+.navbar .bar-ic .svg-ic { width: 24px; height: 24px; }
+.navbar .bar-ic .ic { stroke-width: 2.2; }
+.ios .navbar .right.confirm { background-color: var(--f7-theme-color); box-shadow: none; }
+.ios .navbar .right.confirm .link { color: #fff; }
+.ios .navbar .right.confirm.is-disabled { background-color: var(--f7-glass-bg-color); }
+.ios .navbar .right.confirm.is-disabled .link { color: var(--sc-sub); opacity: 1; }
+/* The same round buttons in the task sheet. */
+.task-sheet .sh-btn { width: 44px; height: 44px; min-height: 44px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sc-fill); color: var(--sc-ink); padding: 0; }
+.task-sheet .sh-btn .svg-ic { width: 22px; height: 22px; }
+.task-sheet .sh-btn .ic { stroke-width: 2.3; }
+.task-sheet .sh-btn.edit { color: var(--f7-theme-color); }
+.task-sheet .sh-btn.save { background: var(--f7-theme-color); color: #fff; }
+.task-sheet .sh-btn.save.disabled { background: var(--sc-fill); color: var(--sc-sub); opacity: 1; }
+
+/* Read-only view pages: plain rows, value in grey on the right. */
+.view-list .item-after { color: var(--sc-sub); white-space: normal; text-align: right; max-width: 60%; }
+.view-list .item-after .badge { color: #fff; }
+.details-head { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 16px 8px; }
+.avatar.avatar-lg { width: 76px; height: 76px; font-size: 28px; }
+.details-name { font-size: calc(22px * var(--sc-ts)); font-weight: 600; color: var(--sc-ink); }
+.day-view-list .item-text.day-note { -webkit-line-clamp: unset; display: block; color: var(--sc-ink); white-space: pre-wrap; margin-top: 4px; }

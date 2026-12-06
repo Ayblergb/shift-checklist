@@ -1,23 +1,9 @@
 // Screen 01 · Clients (spec rules R01.1–R01.5, R09.1)
 import { S, put } from '../db.js';
-import { activeClients, shiftState, hasUsualShiftToday, todaysTimes, todoBadge, isComplete } from '../model.js';
+import { activeClients, shiftState, hasUsualShiftToday, todoBadge } from '../model.js';
 import { useData, toast, icon } from '../ui.js';
-import { clientName, initials, shiftRange, fmtDateShort, dateKey } from '../util.js';
+import { clientName, initials } from '../util.js';
 import { backupBanner } from '../backup.js';
-
-export function clientSubtitle(c) {
-  const { shift } = shiftState(c.id);
-  if (shift) return `Today${shift.start ? ' · ' + shiftRange(shift.start, shift.end) : ''}${isComplete(shift) ? ' · ✓ Complete' : ''}`;
-  if (hasUsualShiftToday(c)) { const t = todaysTimes(c); return `Today${t.start ? ' · ' + shiftRange(t.start, t.end) : ''}`; }
-  const days = Array.isArray(c.shiftDays) ? c.shiftDays : [];
-  if (days.length) {
-    for (let i = 1; i <= 7; i++) {
-      const d = new Date(); d.setDate(d.getDate() + i);
-      if (days.includes(d.getDay())) return `Next shift ${fmtDateShort(dateKey(d))}`;
-    }
-  }
-  return 'No usual shift set';
-}
 
 export function hasShiftToday(c) {
   return !!shiftState(c.id).shift || hasUsualShiftToday(c);
@@ -89,10 +75,7 @@ export default (props, ctx) => {
                   <div class="swipeout-content"><a class="item-link item-content" href=${`/client/${c.id}/`}>
                     <div class="item-media"><div class="avatar">${initials(c)}</div></div>
                     <div class="item-inner">
-                      <div class="item-title">
-                        ${clientName(c)}
-                        <div class="item-footer">${clientSubtitle(c)}</div>
-                      </div>
+                      <div class="item-title">${clientName(c)}</div>
                       <div class="item-after">${n > 0 ? $h`<span class="badge b-count" aria-label="${n} to do">${n}</span>` : ''}</div>
                     </div>
                   </a></div>
