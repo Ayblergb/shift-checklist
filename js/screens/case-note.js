@@ -1,9 +1,9 @@
-// Screen 10 · Case note for one day. Always editable; it saves as you type and follows the records
-// until you edit it yourself (spec section 05 "When the note changes").
+// Screen 10 · Case note for one day. Opens to read; the pencil turns it into a text box that saves as
+// you type. It follows the records until you edit it yourself (spec section 05 "When the note changes").
 import { put } from '../db.js';
 import { getShift, getClient, counts, noteForShift } from '../model.js';
 import { syncDraft, generateNote } from '../notes.js';
-import { toast, copyText, shareText, icon } from '../ui.js';
+import { toast, copyText, shareText, icon, barIcon } from '../ui.js';
 import { fmtDateShort, shiftRange, clientName } from '../util.js';
 
 export default (props, ctx) => {
@@ -12,6 +12,7 @@ export default (props, ctx) => {
   let text = '';
   let changed = false;
   let ready = false;
+  let editing = false;
 
   $onMounted(async () => {
     const shift = getShift(shiftId);
@@ -47,6 +48,9 @@ export default (props, ctx) => {
     changed = false; $update();
   };
 
+  const startEdit = () => { editing = true; $update(); setTimeout(() => { const t = textarea(); if (t && t.focus) t.focus(); }, 350); };
+  const doneEdit = () => { editing = false; $update(); toast('Note saved'); };
+
   const copy = () => copyText(text, textarea());
   const share = () => shareText(text, 'Case note', textarea());
 
@@ -58,10 +62,11 @@ export default (props, ctx) => {
         <div class="navbar-inner">
           <div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>
           <div class="title">Case Note</div>
-          <div class="right">
+          ${editing ? $h`<div class="right confirm">${barIcon($h, 'check', 'Done', doneEdit)}</div>` : $h`<div class="right">
             <a class="link icon-only" @click=${copy} aria-label="Copy">${icon($h, 'copy')}</a>
             <a class="link icon-only" @click=${share} aria-label="Share">${icon($h, 'share')}</a>
-          </div>
+            ${shift ? barIcon($h, 'pencil', 'Edit note', startEdit) : ''}
+          </div>`}
         </div>
       </div>`;
     if (!shift) {
@@ -89,11 +94,12 @@ export default (props, ctx) => {
         </div>
       </div>` : ''}
 
-    <div class="list list-strong inset note-area">
+    ${editing ? $h`
+    <div class="list list-strong inset note-area" style="margin-top:16px">
       <ul><li class="item-content item-input"><div class="item-inner"><div class="item-input-wrap">
         <textarea value=${text} @input=${onInput} aria-label="Case note" disabled=${!ready}></textarea>
       </div></div></li></ul>
-    </div>
+    </div>` : $h`<div class="note-read" style="margin-top:16px" aria-label="Case note">${ready ? text : ''}</div>`}
     <div style="height:24px"></div>
   </div>
 </div>`;

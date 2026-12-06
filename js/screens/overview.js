@@ -4,7 +4,7 @@ import { put } from '../db.js';
 import {
   getClient, shiftState, entryMap, counts, todaysTimes, groupTasks, isComplete, ensureShift,
 } from '../model.js';
-import { useData, toast, icon } from '../ui.js';
+import { useData, toast, icon, barIcon } from '../ui.js';
 import { clientName, fmtDateShort, fmtTime, shiftRange, today, plural } from '../util.js';
 import { swipeDone, setComplete } from '../notes.js';
 
@@ -135,7 +135,7 @@ export default (props, ctx) => {
     <div class="navbar-inner">
       ${isRoot ? '' : $h`<div class="left"><a class="link back"><i class="icon icon-back"></i><span>Back</span></a></div>`}
       <div class="title">${name}</div>
-      <div class="right"><a class="link" href=${`/client/${clientId}/setup/`}>Edit</a></div>
+      <div class="right">${barIcon($h, 'pencil', 'Edit client', null, { href: `/client/${clientId}/setup/` })}</div>
       <div class="title-large"><div class="title-large-text">${name}</div></div>
     </div>
   </div>

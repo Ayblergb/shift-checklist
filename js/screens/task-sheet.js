@@ -1,8 +1,11 @@
 // Screens 04 and 05 · Task detail sheet, Done and Not done (spec rules R04, R05)
+// A task that already has a record opens read-only first; the pencil switches the sheet to editing.
 import { S, put } from '../db.js';
 import { getClient, shiftState, shiftTasks, entryMap, ensureShift, saveEntry, clearEntry, bumpReason, sortedReasons } from '../model.js';
-import { toast, confirmAction, confirmDiscard } from '../ui.js';
-import { today } from '../util.js';
+import { toast, confirmAction, confirmDiscard, barIcon } from '../ui.js';
+import { today, fmtTime, plural } from '../util.js';
+
+const WHO = { independent: 'Independent', assisted: 'Assisted', worker: 'Worker did it' };
 
 export default (props, ctx) => {
   const { $h, $f7route, $f7, $el, $update, $onMounted, $onUpdated } = ctx;
@@ -21,6 +24,8 @@ export default (props, ctx) => {
     : { outcome: 'done', who: '', prompts: 0, time: '', reason: '', note: '' };
   if (mode === 'not') f.outcome = 'not_done';
   const initial = JSON.stringify(f);
+  // View first when there is a saved record to look at (and the sheet wasn't opened by a swipe).
+  let viewing = !!existing && !mode;
 
   const asks = task.asks || { who: true, prompts: true, time: true };
   const asksWho = !!asks.who;
@@ -32,7 +37,7 @@ export default (props, ctx) => {
   const valid = () => (f.outcome === 'done' ? (!asksWho || !!f.who) : (!!f.reason || f.note.trim().length >= 3));
 
   let sheet = null;
-  const syncSwipe = () => { if (sheet) sheet.params.swipeToClose = !dirty(); };
+  const syncSwipe = () => { if (sheet) sheet.params.swipeToClose = viewing || !dirty(); };
   $onMounted(() => {
     sheet = $f7.sheet.get($el.value);
     if (sheet && sheet.backdropEl) {
@@ -44,9 +49,13 @@ export default (props, ctx) => {
 
   const close = () => { if (sheet) sheet.close(); else $f7.sheet.close(); };
   const cancel = async () => {
+    if (viewing) { close(); return; }
     if (dirty() && !(await confirmDiscard())) return;
+    // Opened from the view: go back to it with the saved values.
+    if (existing && !mode) { Object.assign(f, JSON.parse(initial)); viewing = true; $update(); return; }
     close();
   };
+  const startEdit = () => { viewing = false; $update(); };
 
   const save = async () => {
     if (!valid()) return;
@@ -101,6 +110,24 @@ export default (props, ctx) => {
     toast('Preset saved');
   };
 
+  // Read-only view of the saved record: plain rows, no controls.
+  const viewBody = () => {
+    const done = f.outcome === 'done';
+    const rows = [['Outcome', $h`<span class="badge ${done ? 'b-done' : 'b-not'}">${done ? 'Done' : 'Not done'}</span>`]];
+    if (done) {
+      if (asksWho && f.who) rows.push(['Who did it', WHO[f.who] || f.who]);
+      if (asksPrompts) rows.push(['Prompts before starting', plural(f.prompts || 0, 'prompt', 'prompts')]);
+      if (asksTime && f.time) rows.push(['Time done', fmtTime(f.time)]);
+    } else if (f.reason) rows.push(['Reason', f.reason]);
+    return $h`
+    <div class="sh-body page-content">
+      <div class="list list-strong inset list-dividers view-list" style="margin-top:8px">
+        <ul>${rows.map(([k, v]) => $h`<li class="item-content"><div class="item-inner"><div class="item-title">${k}</div><div class="item-after">${v}</div></div></li>`)}</ul>
+      </div>
+      ${f.note.trim() ? $h`<div><div class="block-title">Note</div><div class="note-read">${f.note}</div></div>` : ''}
+    </div>`;
+  };
+
   return () => {
     const client = getClient(clientId) || client0;
     const reasons = sortedReasons(client);
@@ -110,11 +137,13 @@ export default (props, ctx) => {
   <div class="sheet-modal-inner">
     <div class="grab" aria-hidden="true"></div>
     <div class="sh-bar">
-      <a class="link" @click=${cancel}>Cancel</a>
+      ${barIcon($h, 'xmark', viewing ? 'Close' : 'Cancel', cancel, { cls: 'sh-btn cancel' })}
       <div class="title">${task.name}</div>
-      <a class="link save ${ok ? '' : 'disabled'}" @click=${save} aria-disabled=${ok ? 'false' : 'true'}>Save</a>
+      ${viewing
+        ? barIcon($h, 'pencil', 'Edit', startEdit, { cls: 'sh-btn edit' })
+        : barIcon($h, 'check', 'Save', save, { cls: 'sh-btn save', disabled: !ok })}
     </div>
-    <div class="sh-body page-content">
+    ${viewing ? viewBody() : $h`<div class="sh-body page-content">
       <div class="block-title">Outcome</div>
       <div class="block" style="margin:0">
         <div class="segmented segmented-strong">
@@ -187,7 +216,7 @@ export default (props, ctx) => {
       ${f.outcome === 'not_done' ? $h`<div class="link-row"><a class="link" @click=${saveAsPreset}>+ Save note as a preset reason</a></div>` : ''}
 
       ${existing ? $h`<div class="block" style="margin-top:28px"><a class="button button-large button-tonal color-red" @click=${clearRecord}>Clear Record</a></div>` : ''}
-    </div>
+    </div>`}
   </div>
 </div>`;
   };

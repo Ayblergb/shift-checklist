@@ -10,7 +10,7 @@ export default (props, ctx) => {
   useData(ctx);
   const clientId = $f7route.params.id;
 
-  const details = () => $f7router.navigate(`/add-client/?clientId=${clientId}`);
+  const details = () => $f7router.navigate(`/client/${clientId}/details/`);
   const archive = async () => {
     const c = getClient(clientId);
     const ok = await confirmAction({ label: `Archive ${clientName(c)}? You can restore them in Settings.`, button: 'Archive Client' });

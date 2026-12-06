@@ -10,18 +10,22 @@ import Settings from './screens/settings.js';
 import Archived from './screens/archived.js';
 import Setup from './screens/setup.js';
 import Reasons from './screens/reasons.js';
+import Day from './screens/day.js';
+import ClientDetails from './screens/client-details.js';
 
 const routes = [
   { path: '/clients/', component: Clients },
   { path: '/add-client/', popup: { component: ClientForm, swipeToClose: false } },
   { path: '/client/:id/', component: Overview },
   { path: '/client/:id/setup/', component: Setup },
+  { path: '/client/:id/details/', component: ClientDetails },
   { path: '/client/:id/edit/', component: EditTasks },
   { path: '/client/:id/reasons/', component: Reasons },
   { path: '/client/:id/history/', component: History },
   { path: '/client/:id/task/:taskId/', sheet: { component: TaskSheet, swipeToClose: true, push: false, backdrop: true, closeByBackdropClick: false } },
   { path: '/client/:id/task-form/', popup: { component: TaskForm, swipeToClose: false } },
   { path: '/note/:shiftId/', component: CaseNote },
+  { path: '/day/:shiftId/', component: Day },
   { path: '/history/', component: History },
   { path: '/settings/', component: Settings },
   { path: '/settings/archived/', component: Archived },
