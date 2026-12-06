@@ -3,7 +3,7 @@
 // VERSION is a fingerprint of the files below. After changing any of them, run
 //   node tools/stamp-sw.mjs
 // (tests/sw.test.mjs fails until you do). A new fingerprint is what makes phones update.
-const VERSION = 'sc-0f489cba068d';
+const VERSION = 'sc-9c62a517a92e';
 const FILES = [
   './',
   'index.html',
@@ -15,7 +15,7 @@ const FILES = [
   'js/app.js', 'js/db.js', 'js/model.js', 'js/notegen.js', 'js/notes.js', 'js/routes.js', 'js/security.js', 'js/backup.js', 'js/ui.js', 'js/util.js', 'js/export.js',
   'js/screens/archived.js', 'js/screens/case-note.js', 'js/screens/client-form.js', 'js/screens/clients.js', 'js/screens/edit-tasks.js',
   'js/screens/history.js', 'js/screens/setup.js', 'js/screens/reasons.js', 'js/screens/overview.js', 'js/screens/settings.js', 'js/screens/task-form.js',
-  'js/screens/task-sheet.js',
+  'js/screens/task-sheet.js', 'js/screens/day.js', 'js/screens/client-details.js',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

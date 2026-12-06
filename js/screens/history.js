@@ -1,6 +1,6 @@
 // History: every day that was filled in, newest first, by month.
 // The History tab shows all clients; a client's "Past days" shows just theirs.
-// Tapping a day opens that day's checklist, which can still be changed.
+// Tapping a day opens a read-only view of it; the pencil there opens the checklist to change it.
 import { remove } from '../db.js';
 import { getClient, savedDays, counts, isComplete, entriesFor, noteForShift } from '../model.js';
 import { useData, toast, confirmAction, icon } from '../ui.js';
@@ -12,7 +12,7 @@ export default (props, ctx) => {
   const clientId = ($f7route.params && $f7route.params.id) || null;
   const isTab = !clientId;
 
-  const open = (s) => $f7router.navigate(`/client/${s.clientId}/${s.date === today() ? '' : `?date=${s.date}`}`);
+  const open = (s) => $f7router.navigate(`/day/${s.id}/`);
 
   const del = async (s) => {
     const c = getClient(s.clientId);

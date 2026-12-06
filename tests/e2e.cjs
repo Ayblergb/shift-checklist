@@ -39,6 +39,7 @@ fs.mkdirSync(out, { recursive: true });
   await p.goto(BASE + '?sample=1'); await p.waitForTimeout(1500);
   check('Sample client loads, no passcode', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.'));
   await shot('01-clients');
+  check('Client rows show only initials and name (no line underneath)', !(await p.$(`${V} .list .item-footer, ${V} .list .item-subtitle`)) && await p.isVisible(`${V} .avatar`));
 
   await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(800);
   await shot('02-overview');
@@ -90,6 +91,14 @@ fs.mkdirSync(out, { recursive: true });
   await p.click(`${V} .navbar .right .link`); await p.waitForTimeout(800);
   await shot('06-setup');
   check('Client setup has Details, Task Template and Preset Reasons', await p.isVisible(`${V} .item-title:text-is("Details")`) && await p.isVisible(`${V} .item-title:text-is("Task Template")`) && await p.isVisible(`${V} .item-title:text-is("Preset Reasons")`));
+  await p.click(`${V} .item-title:text-is("Details")`); await p.waitForTimeout(800);
+  await shot('06-details-view');
+  check('Details opens read-only with a pencil', await p.isVisible(`${V} .details-name`) && !(await p.$(`${V} input`)) && await p.isVisible(`${V} [aria-label="Edit details"]`));
+  await p.click(`${V} [aria-label="Edit details"]`); await p.waitForTimeout(800);
+  await shot('06-details-edit');
+  check('Pencil opens the edit form with xmark and checkmark icons', await p.isVisible('.client-form [aria-label="Cancel"] .svg-ic') && await p.isVisible('.client-form [aria-label="Save"] .svg-ic'));
+  await p.click('.client-form [aria-label="Cancel"]'); await p.waitForTimeout(700);
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
   await p.click(`${V} .item-title:text-is("Preset Reasons")`); await p.waitForTimeout(800);
   await shot('06-reasons');
   check('Preset reasons page lists the client reasons', await p.isVisible(`${V} .reasons-list >> text=GP appointment ran over`));
@@ -110,12 +119,17 @@ fs.mkdirSync(out, { recursive: true });
 
   // Case note: always editable, follows the records
   await p.click(`${V} .item-title:text-is("Case note")`); await p.waitForTimeout(1100);
+  await shot('10-case-note-view');
+  check('Case note opens to read, not as a text box', await p.isVisible(`${V} .note-read`) && !(await p.$(`${V} textarea`)));
+  await p.click(`${V} [aria-label="Edit note"]`); await p.waitForTimeout(700);
   await shot('10-case-note');
   const note = await p.inputValue(`${V} textarea`);
   check('Case note matches the sample shift', note.includes('Morning routine: Declan brushed his teeth independently. Declan made his bed with partial assistance after 2 prompts. Showering was completed by the support worker after 3 prompts were given. Declan got dressed independently after 1 prompt.')
     && note.includes('Lunch preparation was not completed. Reason: unwell. Said he had a headache and wanted to rest.')
     && note.includes('Not recorded: Washing the dishes, Buying groceries, Paying at the checkout.')
     && note.endsWith('6 of 10 tasks completed: 3 independently, 2 with partial assistance, 1 by the support worker. 1 not completed.'));
+  await p.click(`${V} [aria-label="Done"]`); await p.waitForTimeout(600);
+  check('Done returns the note to reading', await p.isVisible(`${V} .note-read`));
   check('No Finish Shift or Save to History anywhere', !(await p.isVisible('text=Finish Shift')) && !(await p.isVisible('text=Save to History')));
   await p.click(`${V} .navbar .back`); await p.waitForTimeout(800);
 
@@ -126,15 +140,25 @@ fs.mkdirSync(out, { recursive: true });
   await shot('02-overview-complete');
   check('Complete day shows ✓ Complete and rows stay editable', await p.isVisible(`${V} .done-pill`) && !!(await p.$(`${V} li.swipeout`)) && !(await p.$(`${V} .banner.ok`)));
   await p.click(`${V} .task-list .item-title:text-is("Brush teeth")`); await p.waitForTimeout(700);
-  check('A task on a complete day still opens to edit', await p.isVisible('.task-sheet .link.save'));
-  await p.click('.task-sheet .link:text-is("Cancel")'); await p.waitForTimeout(600);
+  await shot('04-task-view');
+  check('A recorded task opens read-only with a pencil', await p.isVisible('.task-sheet .view-list') && await p.isVisible('.task-sheet .sh-btn.edit') && !(await p.isVisible('.task-sheet .segmented')));
+  await p.click('.task-sheet .sh-btn.edit'); await p.waitForTimeout(500);
+  await shot('04-task-edit');
+  check('The pencil turns it into the edit form (even on a complete day)', await p.isVisible('.task-sheet .link.save') && await p.isVisible('.task-sheet .segmented'));
+  await p.click('.task-sheet .sh-btn.cancel'); await p.waitForTimeout(500);
+  check('Cancel goes back to the view', await p.isVisible('.task-sheet .view-list'));
+  await p.click('.task-sheet .sh-btn.cancel'); await p.waitForTimeout(600);
 
   // History tab lists the day; tapping it opens the checklist
   await p.click('.tab-link[href="#view-history"]'); await p.waitForTimeout(900);
   await shot('history-tab');
   check('History tab lists Declan R. as complete', await p.isVisible('#view-history .page-current >> text=Declan R.') && await p.isVisible('#view-history .page-current .badge.b-done'));
   await p.click('#view-history .page-current .day-list .item-link >> nth=0'); await p.waitForTimeout(900);
-  check('Opening a day from History shows its checklist', await p.isVisible('#view-history .page-current .task-list'));
+  await shot('history-day-view');
+  check('Opening a day from History shows a read-only view', await p.isVisible('#view-history .page-current .day-view-list') && !(await p.$('#view-history .page-current .task-list')) && (await p.textContent('#view-history .page-current .note-read')).includes('Declan brushed his teeth'));
+  await p.click('#view-history .page-current [aria-label="Edit this day"]'); await p.waitForTimeout(900);
+  check('The pencil opens that day\'s checklist to change it', await p.isVisible('#view-history .page-current .task-list'));
+  await p.click('#view-history .page-current .navbar .back'); await p.waitForTimeout(700);
   await p.click('#view-history .page-current .navbar .back'); await p.waitForTimeout(700);
   await p.click('.tab-link[href="#view-clients"]'); await p.waitForTimeout(700);
 

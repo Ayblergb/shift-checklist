@@ -1,7 +1,7 @@
 // Screens 06 and 07 · Edit mode and Confirm delete (spec rules R06, R07)
 import { S, put, putMany } from '../db.js';
 import { getClient, activeCategories, tasksInCategory } from '../model.js';
-import { useData, toast, confirmAction, promptText } from '../ui.js';
+import { useData, toast, confirmAction, promptText, barIcon } from '../ui.js';
 import { uid } from '../util.js';
 
 export default (props, ctx) => {
@@ -109,7 +109,7 @@ export default (props, ctx) => {
     <div class="navbar-bg"></div>
     <div class="navbar-inner">
       <div class="title">Task Template</div>
-      <div class="right"><a class="link" style="font-weight:600" @click=${done}>Done</a></div>
+      <div class="right confirm">${barIcon($h, 'check', 'Done', done)}</div>
       <div class="title-large"><div class="title-large-text">Task Template</div></div>
     </div>
   </div>

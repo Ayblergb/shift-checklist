@@ -1,7 +1,7 @@
 // Screen 08 · Add or edit task popup (spec rules R08.1–R08.5)
 import { S, put } from '../db.js';
 import { getClient, getTask, activeCategories, activeTasks } from '../model.js';
-import { toast, confirmDiscard } from '../ui.js';
+import { toast, confirmDiscard, barIcon } from '../ui.js';
 import { uid } from '../util.js';
 import { sentence } from '../notegen.js';
 
@@ -95,9 +95,9 @@ export default (props, ctx) => {
       <div class="navbar">
         <div class="navbar-bg"></div>
         <div class="navbar-inner">
-          <div class="left"><a class="link" @click=${cancel}>Cancel</a></div>
+          <div class="left">${barIcon($h, 'xmark', 'Cancel', cancel)}</div>
           <div class="title">${editing ? 'Edit Task' : 'New Task'}</div>
-          <div class="right"><a class="link ${ok() ? '' : 'disabled'}" style="font-weight:600" @click=${save}>${editing ? 'Save' : 'Add'}</a></div>
+          <div class="right confirm ${ok() ? '' : 'is-disabled'}">${barIcon($h, 'check', editing ? 'Save' : 'Add', save, { disabled: !ok() })}</div>
         </div>
       </div>
       <div class="page-content">

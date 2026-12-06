@@ -151,10 +151,22 @@ export const ICONS = {
   note: '<svg viewBox="0 0 24 24" class="ic"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5M9 12h7M9 15.5h7"/></svg>',
   calendar: '<svg viewBox="0 0 24 24" class="ic"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
   search: '<svg viewBox="0 0 24 24" class="ic"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" class="ic"><path d="M15.2 5.2l3.6 3.6M4.5 19.5l1-4.4L16.3 4.3a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L9 18.5z"/></svg>',
+  xmark: '<svg viewBox="0 0 24 24" class="ic"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
   lock: '<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
 };
 
 /** Raw SVG icon for $h templates. */
 export function icon($h, name, cls = '') {
   return $h`<span class="svg-ic ${cls}" innerHTML=${ICONS[name]}></span>`;
+}
+
+/**
+ * iOS-style round icon buttons for the top bars: xmark to cancel or close, checkmark to save,
+ * pencil to edit. The words stay as labels, so VoiceOver still reads "Cancel", "Save" and so on.
+ */
+export function barIcon($h, name, label, onClick, { disabled = false, href = null, cls = '' } = {}) {
+  return href
+    ? $h`<a class="link icon-only bar-ic ${cls}" href=${href} aria-label=${label} title=${label}>${icon($h, name)}</a>`
+    : $h`<a class="link icon-only bar-ic ${cls} ${disabled ? 'disabled' : ''}" role="button" aria-label=${label} title=${label} aria-disabled=${disabled ? 'true' : 'false'} @click=${onClick}>${icon($h, name)}</a>`;
 }

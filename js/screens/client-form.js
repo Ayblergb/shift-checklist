@@ -1,7 +1,7 @@
 // Add Client popup (rule R01.4). Also used to edit a client's details.
 import { put } from '../db.js';
 import { getClient } from '../model.js';
-import { toast, confirmDiscard } from '../ui.js';
+import { toast, confirmDiscard, barIcon } from '../ui.js';
 import { uid, WEEKDAYS_SHORT } from '../util.js';
 
 export default (props, ctx) => {
@@ -58,9 +58,9 @@ export default (props, ctx) => {
       <div class="navbar">
         <div class="navbar-bg"></div>
         <div class="navbar-inner">
-          <div class="left"><a class="link" @click=${cancel}>Cancel</a></div>
+          <div class="left">${barIcon($h, 'xmark', 'Cancel', cancel)}</div>
           <div class="title">${editing ? 'Client Details' : 'New Client'}</div>
-          <div class="right"><a class="link ${ok() ? '' : 'disabled'}" style="font-weight:600" @click=${save}>${editing ? 'Save' : 'Add'}</a></div>
+          <div class="right confirm ${ok() ? '' : 'is-disabled'}">${barIcon($h, 'check', editing ? 'Save' : 'Add', save, { disabled: !ok() })}</div>
         </div>
       </div>
       <div class="page-content">
