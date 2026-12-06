@@ -3,3 +3,6 @@ node_modules/
 *.log
 test-results/
 screenshots/
+
+# Local screenshots for previewing (never published)
+.preview/
