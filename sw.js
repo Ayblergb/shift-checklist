@@ -1,6 +1,9 @@
 // Offline support: every file the app needs is cached on first visit,
 // so it opens with no internet connection (acceptance item 1).
-const VERSION = 'sc-v7';
+// VERSION is a fingerprint of the files below. After changing any of them, run
+//   node tools/stamp-sw.mjs
+// (tests/sw.test.mjs fails until you do). A new fingerprint is what makes phones update.
+const VERSION = 'sc-b40017db2281';
 const FILES = [
   './',
   'index.html',
@@ -16,27 +19,29 @@ const FILES = [
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 
+// The whole new version is downloaded before it takes over. If any file fails, the
+// update is abandoned and the phone keeps the version it has (offline never half-breaks).
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(FILES.map((f) => c.add(new Request(f, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// Cache first, then network (and keep the cache fresh in the background).
+// App files come only from this version's cache, so old and new files are never mixed.
+// Anything not in the cache goes to the network.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    caches.open(VERSION).then(async (cache) => {
-      const hit = await cache.match(req, { ignoreSearch: true });
-      const net = fetch(req).then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
-      if (hit) { e.waitUntil(net); return hit; }
-      const res = await net;
-      if (res) return res;
-      if (req.mode === 'navigate') return cache.match('index.html');
-      return new Response('', { status: 504 });
-    })
-  );
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const hit = await cache.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+    if (req.mode === 'navigate') {
+      const page = await cache.match('index.html');
+      if (page) return page;
+    }
+    try { return await fetch(req); } catch (err) { return new Response('', { status: 504 }); }
+  })());
 });

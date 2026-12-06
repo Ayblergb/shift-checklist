@@ -1,41 +1,65 @@
 // Export and Import Backup (spec section 07 "Backup and clean-up").
-// One file with setup, shifts and notes, encrypted with a 6-digit backup password.
+// One file with setup, shifts and notes, encrypted (AES-256) with a backup password.
+// Format 2: a password of at least 8 characters, 600,000 PBKDF2 rounds.
+// Format 1 (older backups): 6 digits, 200,000 rounds. These still open, with the keypad.
 import { S, snapshot, replaceAll, setSetting } from './db.js';
 import { toast, alertMsg, app } from './ui.js';
-import { keypad, createCode, hideOverlay } from './security.js';
+import { keypad, passwordForm, hideOverlay } from './security.js';
 import { today } from './util.js';
+
+export const MIN_PASSWORD = 8;
+const ROUNDS = { 1: 200000, 2: 600000 };
+
+/** Why a new backup password isn't good enough, or null if it's fine. */
+export function passwordProblem(pw, again) {
+  if (!pw || pw.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+  if (/^(.)\1+$/.test(pw)) return 'Use more than one repeated character.';
+  if (again != null && pw !== again) return 'Those passwords didn\'t match.';
+  return null;
+}
 
 const b64 = (buf) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function keyFrom(password, salt) {
+async function keyFrom(password, salt, iterations) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-export async function encryptBackup(data, password) {
+/** format 1 is only made by tests, to check older backups still open. */
+export async function encryptBackup(data, password, { format = 2 } = {}) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await keyFrom(password, salt);
+  const iterations = ROUNDS[format];
+  const key = await keyFrom(password, salt, iterations);
   const plain = new TextEncoder().encode(JSON.stringify(data));
   const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
-  return { app: 'shift-checklist', format: 1, createdAt: new Date().toISOString(), salt: b64(salt), iv: b64(iv), data: b64(cipher) };
+  const out = { app: 'shift-checklist', format, createdAt: new Date().toISOString(), salt: b64(salt), iv: b64(iv), data: b64(cipher) };
+  if (format >= 2) { out.kdf = 'PBKDF2-SHA256'; out.iterations = iterations; }
+  return out;
 }
+
+/** Older backups (format 1) were locked with 6 digits. */
+export const isDigitBackup = (file) => !file.format || file.format < 2;
 
 export async function decryptBackup(file, password) {
   if (!file || file.app !== 'shift-checklist' || !file.data) throw new Error('not-backup');
-  const key = await keyFrom(password, unb64(file.salt));
+  // The file can't ask for fewer rounds than its format uses, or an absurd number.
+  const floor = ROUNDS[isDigitBackup(file) ? 1 : 2];
+  const iterations = Math.min(10000000, Math.max(floor, Number(file.iterations) || floor));
+  const key = await keyFrom(password, unb64(file.salt), iterations);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv) }, key, unb64(file.data));
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
 /** Export Backup: makes one file and opens the share sheet (Files, AirDrop…). */
 export async function exportBackup() {
-  const pass = await createCode({
+  const pass = await passwordForm({
     title: 'Backup password',
-    text: 'Choose 6 digits to lock the backup file. You\'ll need them to bring it back.',
-    again: 'Confirm backup password',
-    cancel: 'Cancel',
+    text: `Choose a password to lock the backup file, at least ${MIN_PASSWORD} characters. Three random words work well. You'll need it to bring the backup back, so keep it somewhere safe.`,
+    confirm: true,
+    submit: 'Make Backup',
+    validate: async (pw, again) => passwordProblem(pw, again),
   });
   hideOverlay();
   if (!pass) return false;
@@ -97,14 +121,12 @@ export function importBackupFlow({ skipConfirm = false } = {}) {
         resolve(false); return;
       }
       let data = null;
-      const code = await keypad({
-        title: 'Backup password',
-        text: 'Enter the 6 digits you chose when you made this backup.',
-        cancel: 'Cancel',
-        validate: async (c) => {
-          try { data = await decryptBackup(parsed, c); return null; } catch (e) { return 'That password didn\'t open the backup'; }
-        },
-      });
+      const validate = async (c) => {
+        try { data = await decryptBackup(parsed, c); return null; } catch (e) { return 'That password didn\'t open the backup'; }
+      };
+      const code = isDigitBackup(parsed)
+        ? await keypad({ title: 'Backup password', text: 'Enter the 6 digits you chose when you made this backup.', cancel: 'Cancel', validate })
+        : await passwordForm({ title: 'Backup password', text: 'Enter the password you chose when you made this backup.', submit: 'Open Backup', validate: (pw) => validate(pw) });
       hideOverlay();
       if (code == null || !data) { resolve(false); return; }
       await replaceAll(data);

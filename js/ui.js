@@ -15,14 +15,14 @@ let current = null;
 export function closeToast() {
   if (current) { try { current.close(); } catch (e) { /* */ } }
 }
-/** Every Save shows a toast (rule G.4). Optional Undo button. */
+/** Every Save shows a toast (rule G.4). Optional Undo or other action button; sticky stays until tapped or replaced. */
 export function toast(text, opts = {}) {
   const f7 = app();
   if (current) { try { current.close(); } catch (e) { /* */ } current = null; }
   const params = {
     text,
     position: 'bottom',
-    closeTimeout: opts.undo ? 4000 : 1800,
+    closeTimeout: opts.sticky ? undefined : opts.undo ? 4000 : 1800,
     cssClass: 'app-toast',
     destroyOnClose: true,
     // Take the closed toast out of the page so old ones never pile up.
@@ -33,6 +33,11 @@ export function toast(text, opts = {}) {
     params.closeButtonText = 'Undo';
     params.closeButtonColor = 'yellow';
     params.on.closeButtonClick = () => opts.undo();
+  } else if (opts.action) {
+    params.closeButton = true;
+    params.closeButtonText = opts.action.text;
+    params.closeButtonColor = 'yellow';
+    params.on.closeButtonClick = () => opts.action.onClick();
   }
   current = f7.toast.create(params);
   current.open();

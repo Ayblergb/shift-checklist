@@ -1,9 +1,9 @@
 // Shift Checklist: app start-up.
-import { S, load, requestPersist, setSetting, isEmpty } from './db.js';
+import { S, load, requestPersist, setSetting, isEmpty, onSaveError } from './db.js';
 import routes from './routes.js';
 import { cleanUp } from './model.js';
 import { startSecurity } from './security.js';
-import { closeToast } from './ui.js';
+import { closeToast, toast } from './ui.js';
 
 const Framework7 = window.Framework7;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -47,6 +47,23 @@ async function boot() {
   });
   app.on('actionsOpen dialogOpen', () => closeToast());
 
+  // A save that failed even after reconnecting: say so plainly (one message at a time).
+  let saveAlertOpen = false;
+  onSaveError(() => {
+    if (saveAlertOpen) return;
+    saveAlertOpen = true;
+    closeToast();
+    app.dialog.create({
+      title: 'Couldn\'t save',
+      text: 'That change wasn\'t saved on this phone. Please try again. If it keeps happening, close Shift Checklist fully and open it again.',
+      buttons: [{ text: 'OK', bold: true }],
+      destroyOnClose: true,
+      on: { closed: () => { saveAlertOpen = false; } },
+    }).open();
+  });
+  // That failure is already shown to the worker, so it isn't an unexpected error.
+  window.addEventListener('unhandledrejection', (ev) => { if (ev.reason && ev.reason.scReported) ev.preventDefault(); });
+
   // History is kept forever unless the worker picks a limit. Phones from before this
   // change (which defaulted to 90 days) move to Forever once.
   if (!S.settings.keepForeverSet) {
@@ -61,12 +78,30 @@ async function boot() {
 
   await startSecurity(app);
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') registerUpdates();
+}
+
+// Offline copy and updates. A new version is downloaded in the background; when it's
+// ready, a message offers Reload. Otherwise it's used the next time the app opens.
+function registerUpdates() {
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  let shown = false;
+  sw.addEventListener('controllerchange', () => {
+    if (!hadController || shown) return;
+    shown = true;
+    toast('Update ready', { sticky: true, action: { text: 'Reload', onClick: () => location.reload() } });
+  });
+  sw.register('sw.js').then((reg) => {
+    // Home Screen apps can stay open for days: look for updates each time it comes back.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
 }
 
 boot().catch((e) => {
   console.error(e);
-  document.body.insertAdjacentHTML('beforeend', `<div class="boot-error">Shift Checklist couldn't start: ${String(e && e.message || e)}</div>`);
+  const div = document.createElement('div');
+  div.className = 'boot-error';
+  div.textContent = `Shift Checklist couldn't start: ${String(e && e.message || e)}`;
+  document.body.appendChild(div);
 });

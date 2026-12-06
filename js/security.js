@@ -1,4 +1,4 @@
-// Start-up, and the 6-digit keypad used for the backup password.
+// Start-up, the backup password screen, and the 6-digit keypad (for backups made before passwords).
 // The app passcode, lock screen and welcome screen were removed at Aydin's request (3 Dec 2026).
 import { S, isEmpty, seedSample, setSetting } from './db.js';
 
@@ -60,23 +60,62 @@ export function keypad(opts) {
   });
 }
 
-export function hideOverlay() { const el = overlay(); el.hidden = true; el.innerHTML = ''; }
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Create a 6-digit code, entered twice. Resolves with the code, or null if cancelled. */
-export async function createCode({ title, text, again, cancel }) {
-  for (;;) {
-    const first = await keypad({ title, text, cancel });
-    if (first == null) return null;
-    let mismatch = false;
-    const second = await keypad({
-      title: again, text: 'Enter the same 6 digits again.', cancel: 'Back',
-      validate: async (c) => { if (c !== first) { mismatch = true; return null; } return null; },
-    });
-    if (second == null) continue;
-    if (!mismatch) return first;
-    text = 'Those didn\'t match. Try again.';
-  }
+/**
+ * Password screen for backups. Resolves with the password, or null if cancelled.
+ * opts: { title, text, confirm: ask twice, submit, validate: async (pw, again) => error|null }
+ */
+export function passwordForm(opts) {
+  return new Promise((resolve) => {
+    const el = overlay();
+    el.hidden = false;
+    el.innerHTML = `${MARK}<h1>${esc(opts.title)}</h1><p>${esc(opts.text)}</p>
+      <form class="pw-form" novalidate autocomplete="off">
+        <input type="password" name="pw" aria-label="Password" placeholder="Password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        ${opts.confirm ? '<input type="password" name="again" aria-label="Password again" placeholder="Password again" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' : ''}
+        <label class="pw-show"><input type="checkbox" name="show"> Show password</label>
+        <div class="err" role="alert"></div>
+        <div class="pw-btns">
+          <button type="button" class="ghost" data-k="cancel">Cancel</button>
+          <button type="submit" class="pw-go">${esc(opts.submit || 'Continue')}</button>
+        </div>
+      </form>`;
+    const form = el.querySelector('form');
+    const err = el.querySelector('.err');
+    const go = el.querySelector('.pw-go');
+    const fields = [...form.querySelectorAll('input[type=password]')];
+    let busy = false;
+    const finish = (val) => { cleanup(); resolve(val); };
+    const onSubmit = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const pw = form.pw.value;
+      const again = form.again ? form.again.value : null;
+      busy = true; go.disabled = true; go.textContent = 'Working…'; err.textContent = '';
+      let problem = null;
+      try { problem = opts.validate ? await opts.validate(pw, again) : null; } catch (x) { problem = String(x && x.message || x); }
+      busy = false; go.disabled = false; go.textContent = opts.submit || 'Continue';
+      if (problem) { err.textContent = problem; fields[0].focus(); return; }
+      finish(pw);
+    };
+    const onClick = (e) => { if (e.target.closest('[data-k="cancel"]') && !busy) finish(null); };
+    const onShow = () => fields.forEach((f) => { f.type = form.show.checked ? 'text' : 'password'; });
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) finish(null); };
+    form.addEventListener('submit', onSubmit);
+    form.show.addEventListener('change', onShow);
+    el.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    setTimeout(() => fields[0].focus(), 50);
+    function cleanup() {
+      form.removeEventListener('submit', onSubmit);
+      el.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onKey);
+    }
+  });
 }
+
+export function hideOverlay() { const el = overlay(); el.hidden = true; el.innerHTML = ''; }
 
 /* ---------- start-up ---------- */
 export async function startSecurity() {

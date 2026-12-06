@@ -187,8 +187,87 @@ fs.mkdirSync(out, { recursive: true });
   check('Old passcode is ignored: no lock, data still there', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.'));
   check('Settings has no passcode rows', !(await p.isVisible('#view-settings >> text=App passcode')) && !(await p.textContent('#view-settings')).includes('Auto-lock'));
 
+  // Storage connection lost (iOS, after a long time in the background): the save reconnects and still lands
+  const breakWrites = (times) => p.evaluate((n) => {
+    window.__origTx = window.__origTx || IDBDatabase.prototype.transaction;
+    const o = window.__origTx;
+    IDBDatabase.prototype.transaction = function (stores, mode, ...rest) {
+      if (mode === 'readwrite' && n !== 0) { n -= 1; throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'InvalidStateError'); }
+      return o.call(this, stores, mode, ...rest);
+    };
+  }, times);
+  const fixWrites = () => p.evaluate(() => { if (window.__origTx) IDBDatabase.prototype.transaction = window.__origTx; });
+  await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(900);
+  await breakWrites(1);
+  await rec('Brush teeth', () => who('Independent'));
+  await fixWrites();
+  check('Lost connection: save retries quietly, no error shown', !(await p.isVisible('.dialog.modal-in')));
+  await p.reload(); await p.waitForTimeout(1500);
+  await p.click(`${V} >> text=Declan R.`); await p.waitForTimeout(900);
+  check('Lost connection: the retried save is really on the phone', (await p.$$(`${V} .badge.b-todo`)).length === 9);
+
+  // Storage keeps failing: the worker is told, the entry stays open, and Save works once storage is back
+  await breakWrites(-1);
+  await p.click(`${V} .task-list .item-title:text-is("Make bed")`); await p.waitForTimeout(700);
+  await who('Independent');
+  await p.click('.task-sheet .link.save'); await p.waitForTimeout(900);
+  await shot('save-failed');
+  check('Failed save shows "Couldn\'t save"', (await p.textContent('.dialog.modal-in').catch(() => '')).includes('Couldn\'t save'));
+  await p.click('.dialog.modal-in .dialog-button'); await p.waitForTimeout(500);
+  check('Failed save: the task sheet stays open with the entry', await p.isVisible('.task-sheet .link.save'));
+  await fixWrites();
+  await p.click('.task-sheet .link.save'); await p.waitForTimeout(900);
+  check('After storage is back, Save works', !(await p.isVisible('.task-sheet .link.save')) && (await p.$$(`${V} .badge.b-todo`)).length === 8);
+  await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
+
+  // Backup: a real password (8+ characters), not 6 digits
+  await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
+  await p.evaluate(() => { window.__shared = ''; });
+  await p.click('#view-settings .page-current >> text=Export Backup'); await p.waitForTimeout(600);
+  check('Export Backup asks for a password, not a keypad', await p.isVisible('#lock .pw-form') && !(await p.isVisible('#lock .keypad')));
+  const pw = async (a, b) => { await p.fill('#lock input[name=pw]', a); if (b != null) await p.fill('#lock input[name=again]', b); await p.click('#lock .pw-go'); await p.waitForTimeout(500); };
+  await pw('123456', '123456');
+  check('Backup password under 8 characters is refused', (await p.textContent('#lock .err')).includes('at least 8'));
+  await pw('blue kettle orbit', 'blue kettle orbiT');
+  check('Backup passwords that don\'t match are refused', (await p.textContent('#lock .err')).includes('didn\'t match'));
+  await p.fill('#lock input[name=pw]', 'blue kettle orbit'); await p.fill('#lock input[name=again]', 'blue kettle orbit');
+  await shot('backup-password');
+  await p.click('#lock .pw-go'); await p.waitForTimeout(2500);
+  const bk = await p.evaluate(() => window.__shared || '');
+  let bkFile = {}; try { bkFile = JSON.parse(bk); } catch (e) { /* */ }
+  check('New backups use format 2 with 600,000 rounds', bkFile.format === 2 && bkFile.iterations === 600000 && !!bkFile.data && !bk.includes('Declan'));
+  check('Password screen closes after the backup', await p.evaluate(() => document.getElementById('lock').hidden));
+
+  const importFile = async (text) => {
+    await p.click('#view-settings .page-current >> text=Import Backup'); await p.waitForTimeout(700);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.actions-modal.modal-in >> text=Choose Backup File')]);
+    await fc.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await p.waitForTimeout(800);
+  };
+  // Import a new backup with the wrong password, then the right one
+  await importFile(bk);
+  check('Importing a new backup asks for the password', await p.isVisible('#lock .pw-form') && !(await p.isVisible('#lock input[name=again]')));
+  await pw('blue kettle orbiX'); await p.waitForTimeout(800);
+  check('Wrong backup password is refused', (await p.textContent('#lock .err')).includes('didn\'t open'));
+  await pw('blue kettle orbit'); await p.waitForTimeout(3000);
+  check('Right password imports the backup', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.') && await p.isVisible('#view-clients .page-current >> text=Mia T.'));
+
+  // An older 6-digit backup still opens with the keypad (this one leaves Mia out, to prove it replaced the data)
+  const legacy = await p.evaluate(async () => {
+    const db = await import('./js/db.js'); const b = await import('./js/backup.js');
+    const d = db.snapshot(); d.clients = d.clients.filter((c) => c.firstName !== 'Mia');
+    return JSON.stringify(await b.encryptBackup(d, '246810', { format: 1 }));
+  });
+  check('Older backup file is format 1', JSON.parse(legacy).format === 1);
+  await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
+  await importFile(legacy);
+  check('Older backup asks for 6 digits on the keypad', await p.isVisible('#lock .keypad'));
+  await code('246810'); await p.waitForTimeout(3000);
+  check('Older 6-digit backup still imports', await p.isVisible('#view-clients .page-current >> text=Declan R.') && !(await p.isVisible('#view-clients .page-current >> text=Mia T.')));
+
   check('No leftover toasts in the page', (await p.$$('.toast')).length <= 1);
   console.log(checks.join('\n'));
   console.log(errs.length ? errs.join('\n') : 'no page errors');
   await b.close();
+  if (checks.some((c) => c.startsWith('FAIL')) || errs.length) process.exitCode = 1;
 })();
