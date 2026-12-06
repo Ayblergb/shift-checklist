@@ -104,11 +104,14 @@ export function passwordForm(opts) {
     const onKey = (e) => { if (e.key === 'Escape' && !busy) finish(null); };
     form.addEventListener('submit', onSubmit);
     form.show.addEventListener('change', onShow);
+    const onInput = () => { if (!busy) err.textContent = ''; };
+    form.addEventListener('input', onInput);
     el.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
     setTimeout(() => fields[0].focus(), 50);
     function cleanup() {
       form.removeEventListener('submit', onSubmit);
+      form.removeEventListener('input', onInput);
       el.removeEventListener('click', onClick);
       document.removeEventListener('keydown', onKey);
     }
