@@ -3,7 +3,7 @@
 // VERSION is a fingerprint of the files below. After changing any of them, run
 //   node tools/stamp-sw.mjs
 // (tests/sw.test.mjs fails until you do). A new fingerprint is what makes phones update.
-const VERSION = 'sc-0f6f1fadf586';
+const VERSION = 'sc-0f489cba068d';
 const FILES = [
   './',
   'index.html',

@@ -1,71 +1,49 @@
 // Export and Import Backup (spec section 07 "Backup and clean-up").
-// One file with setup, shifts and notes, encrypted (AES-256) with a backup password.
-// Format 2: a password of at least 8 characters, 600,000 PBKDF2 rounds.
-// Format 1 (older backups): 6 digits, 200,000 rounds. These still open, with the keypad.
+// One plain file with setup, shifts and notes. No password (Aydin's choice, Dec 2026).
+// Backups made before then (format 1) were locked with 6 digits; those still open, with the keypad.
 import { S, snapshot, replaceAll, setSetting } from './db.js';
 import { toast, alertMsg, app } from './ui.js';
-import { keypad, passwordForm, hideOverlay } from './security.js';
+import { keypad, hideOverlay } from './security.js';
 import { today } from './util.js';
 
-export const MIN_PASSWORD = 8;
-const ROUNDS = { 1: 200000, 2: 600000 };
+const FORMAT = 3;
 
-/** Why a new backup password isn't good enough, or null if it's fine. */
-export function passwordProblem(pw, again) {
-  if (!pw || pw.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
-  if (/^(.)\1+$/.test(pw)) return 'Use more than one repeated character.';
-  if (again != null && pw !== again) return 'Those passwords didn\'t match.';
-  return null;
+/** The backup file's contents: plain JSON, no password. */
+export function makeBackup(data) {
+  return { app: 'shift-checklist', format: FORMAT, createdAt: new Date().toISOString(), data };
 }
 
+/* ---------- older locked backups (format 1, 6 digits) ---------- */
 const b64 = (buf) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const OLD_ROUNDS = 200000;
 
-async function keyFrom(password, salt, iterations) {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+async function keyFrom(code, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: OLD_ROUNDS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-/** format 1 is only made by tests, to check older backups still open. */
-export async function encryptBackup(data, password, { format = 2 } = {}) {
+/** Only used by the tests, to make an older-style locked backup and check it still opens. */
+export async function makeOldLockedBackup(data, code) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const iterations = ROUNDS[format];
-  const key = await keyFrom(password, salt, iterations);
-  const plain = new TextEncoder().encode(JSON.stringify(data));
-  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
-  const out = { app: 'shift-checklist', format, createdAt: new Date().toISOString(), salt: b64(salt), iv: b64(iv), data: b64(cipher) };
-  if (format >= 2) { out.kdf = 'PBKDF2-SHA256'; out.iterations = iterations; }
-  return out;
+  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFrom(code, salt), new TextEncoder().encode(JSON.stringify(data)));
+  return { app: 'shift-checklist', format: 1, createdAt: new Date().toISOString(), salt: b64(salt), iv: b64(iv), data: b64(cipher) };
 }
 
-/** Older backups (format 1) were locked with 6 digits. */
-export const isDigitBackup = (file) => !file.format || file.format < 2;
-
-export async function decryptBackup(file, password) {
-  if (!file || file.app !== 'shift-checklist' || !file.data) throw new Error('not-backup');
-  // The file can't ask for fewer rounds than its format uses, or an absurd number.
-  const floor = ROUNDS[isDigitBackup(file) ? 1 : 2];
-  const iterations = Math.min(10000000, Math.max(floor, Number(file.iterations) || floor));
-  const key = await keyFrom(password, unb64(file.salt), iterations);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv) }, key, unb64(file.data));
+export async function unlockOldBackup(file, code) {
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv) }, await keyFrom(code, unb64(file.salt)), unb64(file.data));
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
+const isOldLocked = (file) => typeof file.data === 'string' && !!file.salt && !!file.iv;
+const looksLikeData = (d) => !!d && typeof d === 'object' && Array.isArray(d.clients);
+
 /** Export Backup: makes one file and opens the share sheet (Files, AirDrop…). */
 export async function exportBackup() {
-  const pass = await passwordForm({
-    title: 'Backup password',
-    text: `Choose a password to lock the backup file, at least ${MIN_PASSWORD} characters. Three random words work well. You'll need it to bring the backup back, so keep it somewhere safe.`,
-    confirm: true,
-    submit: 'Make Backup',
-    validate: async (pw, again) => passwordProblem(pw, again),
-  });
-  hideOverlay();
-  if (!pass) return false;
   const data = snapshot();
   delete data.settings.passcode;
-  const payload = await encryptBackup(data, pass);
+  const payload = makeBackup(data);
   const name = `shift-checklist-backup-${today()}.json`;
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
@@ -105,7 +83,7 @@ function pickFile() {
 
 /**
  * Import Backup: asks "Replace everything on this phone?" before it does anything.
- * A wrong password shows "That password didn't open the backup" and changes nothing.
+ * No password. Only an older locked backup asks for its 6 digits; wrong digits change nothing.
  */
 export function importBackupFlow({ skipConfirm = false } = {}) {
   return new Promise((resolve) => {
@@ -121,14 +99,23 @@ export function importBackupFlow({ skipConfirm = false } = {}) {
         resolve(false); return;
       }
       let data = null;
-      const validate = async (c) => {
-        try { data = await decryptBackup(parsed, c); return null; } catch (e) { return 'That password didn\'t open the backup'; }
-      };
-      const code = isDigitBackup(parsed)
-        ? await keypad({ title: 'Backup password', text: 'Enter the 6 digits you chose when you made this backup.', cancel: 'Cancel', validate })
-        : await passwordForm({ title: 'Backup password', text: 'Enter the password you chose when you made this backup.', submit: 'Open Backup', validate: (pw) => validate(pw) });
-      hideOverlay();
-      if (code == null || !data) { resolve(false); return; }
+      if (isOldLocked(parsed)) {
+        // A backup made before passwords were removed: it needs the 6 digits it was locked with.
+        const code = await keypad({
+          title: 'Older backup',
+          text: 'This backup was made with an older version and is locked. Enter the 6 digits you chose when you made it.',
+          cancel: 'Cancel',
+          validate: async (c) => { try { data = await unlockOldBackup(parsed, c); return null; } catch (e) { return 'Those digits didn\'t open the backup'; } },
+        });
+        hideOverlay();
+        if (code == null || !data) { resolve(false); return; }
+      } else {
+        data = parsed.data;
+      }
+      if (!looksLikeData(data)) {
+        await alertMsg('Not a backup', 'That file isn\'t a Shift Checklist backup.');
+        resolve(false); return;
+      }
       await replaceAll(data);
       await setSetting('lastBackup', parsed.createdAt || new Date().toISOString());
       toast('Backup imported');

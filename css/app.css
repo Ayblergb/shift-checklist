@@ -295,15 +295,3 @@ body { -webkit-tap-highlight-color: transparent; }
   .lock .dots.shake { animation: none; }
 }
 
-/* Backup password screen (shares the full-screen overlay with the keypad) */
-.lock .pw-form { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 10px; }
-.lock .pw-form input[type=password], .lock .pw-form input[type=text] { -webkit-appearance: none; appearance: none; width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--sc-sep, rgba(60, 60, 67, .29)); background: var(--sc-row); color: var(--sc-ink); font-size: 17px; outline: none; }
-.lock .pw-form input:focus { border-color: var(--f7-theme-color); }
-.lock .pw-show { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--sc-sub); align-self: flex-start; }
-.lock .pw-show input { width: 20px; height: 20px; margin: 0; }
-.lock .pw-form .err { min-height: 20px; }
-.lock .pw-btns { display: flex; gap: 10px; margin-top: 4px; }
-.lock .pw-btns button { flex: 1; height: 50px; border-radius: 12px; border: 0; font-size: 17px; font-weight: 600; font-family: inherit; }
-.lock .pw-btns .ghost { background: var(--sc-row); color: var(--f7-theme-color); }
-.lock .pw-btns .pw-go { background: var(--f7-theme-color); color: #fff; }
-.lock .pw-btns .pw-go:disabled { opacity: .6; }

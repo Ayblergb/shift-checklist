@@ -220,23 +220,14 @@ fs.mkdirSync(out, { recursive: true });
   check('After storage is back, Save works', !(await p.isVisible('.task-sheet .link.save')) && (await p.$$(`${V} .badge.b-todo`)).length === 8);
   await p.click(`${V} .navbar .back`); await p.waitForTimeout(700);
 
-  // Backup: a real password (8+ characters), not 6 digits
+  // Backup: no password. Export makes a plain file; import asks nothing
   await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
   await p.evaluate(() => { window.__shared = ''; });
-  await p.click('#view-settings .page-current >> text=Export Backup'); await p.waitForTimeout(600);
-  check('Export Backup asks for a password, not a keypad', await p.isVisible('#lock .pw-form') && !(await p.isVisible('#lock .keypad')));
-  const pw = async (a, b) => { await p.fill('#lock input[name=pw]', a); if (b != null) await p.fill('#lock input[name=again]', b); await p.click('#lock .pw-go'); await p.waitForTimeout(500); };
-  await pw('123456', '123456');
-  check('Backup password under 8 characters is refused', (await p.textContent('#lock .err')).includes('at least 8'));
-  await pw('blue kettle orbit', 'blue kettle orbiT');
-  check('Backup passwords that don\'t match are refused', (await p.textContent('#lock .err')).includes('didn\'t match'));
-  await p.fill('#lock input[name=pw]', 'blue kettle orbit'); await p.fill('#lock input[name=again]', 'blue kettle orbit');
-  await shot('backup-password');
-  await p.click('#lock .pw-go'); await p.waitForTimeout(2500);
+  await p.click('#view-settings .page-current >> text=Export Backup'); await p.waitForTimeout(1500);
+  check('Export Backup asks for no password', await p.evaluate(() => document.getElementById('lock').hidden));
   const bk = await p.evaluate(() => window.__shared || '');
   let bkFile = {}; try { bkFile = JSON.parse(bk); } catch (e) { /* */ }
-  check('New backups use format 2 with 600,000 rounds', bkFile.format === 2 && bkFile.iterations === 600000 && !!bkFile.data && !bk.includes('Declan'));
-  check('Password screen closes after the backup', await p.evaluate(() => document.getElementById('lock').hidden));
+  check('Backup file is plain (format 3) with the clients in it', bkFile.format === 3 && Array.isArray(bkFile.data && bkFile.data.clients) && bk.includes('Declan'));
 
   const importFile = async (text) => {
     await p.click('#view-settings .page-current >> text=Import Backup'); await p.waitForTimeout(700);
@@ -244,26 +235,27 @@ fs.mkdirSync(out, { recursive: true });
     await fc.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await p.waitForTimeout(800);
   };
-  // Import a new backup with the wrong password, then the right one
-  await importFile(bk);
-  check('Importing a new backup asks for the password', await p.isVisible('#lock .pw-form') && !(await p.isVisible('#lock input[name=again]')));
-  await pw('blue kettle orbiX'); await p.waitForTimeout(800);
-  check('Wrong backup password is refused', (await p.textContent('#lock .err')).includes('didn\'t open'));
-  await pw('blue kettle orbit'); await p.waitForTimeout(3000);
-  check('Right password imports the backup', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Declan R.') && await p.isVisible('#view-clients .page-current >> text=Mia T.'));
+  // Import a backup that leaves Mia out, to prove it replaced the data
+  const noMia = JSON.parse(bk); noMia.data.clients = noMia.data.clients.filter((c) => c.firstName !== 'Mia');
+  await importFile(JSON.stringify(noMia));
+  check('Import Backup asks for no password', await p.evaluate(() => document.getElementById('lock').hidden));
+  await p.waitForTimeout(2500);
+  check('Backup imports with no password', await p.isVisible('#view-clients .page-current >> text=Declan R.') && !(await p.isVisible('#view-clients .page-current >> text=Mia T.')));
 
-  // An older 6-digit backup still opens with the keypad (this one leaves Mia out, to prove it replaced the data)
+  // An older backup locked with 6 digits still opens with the keypad (in it, Declan is renamed Oldfile)
   const legacy = await p.evaluate(async () => {
     const db = await import('./js/db.js'); const b = await import('./js/backup.js');
-    const d = db.snapshot(); d.clients = d.clients.filter((c) => c.firstName !== 'Mia');
-    return JSON.stringify(await b.encryptBackup(d, '246810', { format: 1 }));
+    const d = db.snapshot(); d.clients = d.clients.map((c) => (c.firstName === 'Declan' ? { ...c, firstName: 'Oldfile' } : c));
+    return JSON.stringify(await b.makeOldLockedBackup(d, '246810'));
   });
   check('Older backup file is format 1', JSON.parse(legacy).format === 1);
   await p.click('.tab-link[href="#view-settings"]'); await p.waitForTimeout(900);
   await importFile(legacy);
   check('Older backup asks for 6 digits on the keypad', await p.isVisible('#lock .keypad'));
+  await code('111111'); await p.waitForTimeout(800);
+  check('Wrong digits don\'t open an older backup', (await p.textContent('#lock .err')).includes('didn\'t open'));
   await code('246810'); await p.waitForTimeout(3000);
-  check('Older 6-digit backup still imports', await p.isVisible('#view-clients .page-current >> text=Declan R.') && !(await p.isVisible('#view-clients .page-current >> text=Mia T.')));
+  check('Older 6-digit backup still imports', await p.evaluate(() => document.getElementById('lock').hidden) && await p.isVisible('#view-clients .page-current >> text=Oldfile R.'));
 
   check('No leftover toasts in the page', (await p.$$('.toast')).length <= 1);
   console.log(checks.join('\n'));
